@@ -1,63 +1,66 @@
----
-title: AEO Agent
-emoji: 🌐
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 3000
-pinned: false
-license: mit
----
+<p align="center">
+  <a href="https://amrit-mishra07.github.io/AEO_agent/"><img src="src/app/icon.svg" width="72" height="72" alt="AEO Agent logo"></a>
+</p>
 
-<div align="center">
-  <img src="src/app/icon.svg" width="68" height="68" alt="">
-  <h1>AEO Agent</h1>
-  <p>Find out which pages Gemini cites, what it misses, and what to fix first.</p>
-  <p><strong><a href="https://amrit-mishra07.github.io/AEO_agent/">Explore the interactive demo</a></strong> · <a href="#quickstart">Run an audit</a> · <a href="#docker-hosting">Deploy with Docker</a></p>
+<h1 align="center">AEO Agent</h1>
 
-  [![CI](https://github.com/Amrit-mishra07/AEO_agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Amrit-mishra07/AEO_agent/actions/workflows/ci.yml)
-  [![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-</div>
+<p align="center">
+  An open-source website auditor for answer engine optimization.<br>
+  See which pages Gemini cites, inspect its sources, and find the first fix worth making.
+</p>
 
-[![Northwind Analytics sample report with readiness scores, Gemini citations and priority fixes](docs/screenshots/report.png)](https://amrit-mishra07.github.io/AEO_agent/)
+<p align="center">
+  <a href="https://amrit-mishra07.github.io/AEO_agent/"><strong>Try the live demo</strong></a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="https://amrit-mishra07.github.io/AEO_agent/methodology/">Scoring guide</a> ·
+  <a href="#docker-hosting">Deploy</a> ·
+  <a href="#api">API</a>
+</p>
 
-## Try it in a minute
+<p align="center">
+  <a href="https://github.com/Amrit-mishra07/AEO_agent/actions/workflows/ci.yml"><img alt="Build, tests and deployment" src="https://github.com/Amrit-mishra07/AEO_agent/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2563eb"></a>
+</p>
 
-1. Open [Northwind Analytics](https://amrit-mishra07.github.io/AEO_agent/) and select **Gemini citations**. Inspect the difference between a linked source and a brand mention.
-2. Open a priority fix and review the suggested change. Use **Copy summary** to share the findings or **Print PDF** to save the report.
-3. Switch to [Acme Tools](https://amrit-mishra07.github.io/AEO_agent/tools/) and compare the results. The [scoring guide](https://amrit-mishra07.github.io/AEO_agent/methodology/) lets you change the weights by toggling queries.
+<a href="https://amrit-mishra07.github.io/AEO_agent/">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/demo-dark.png">
+    <img src="docs/screenshots/demo-light.png" width="100%" alt="Northwind Analytics sample audit. AEO score 75 out of 100. Gemini cited the site in two of four search responses.">
+  </picture>
+</a>
 
-The GitHub Pages demo uses fictional reports. It needs no account or API key. Run the full app to audit a real site and save reports.
+<p align="center">
+  Explore two fictional reports without an account or API key.<br>
+  <a href="https://amrit-mishra07.github.io/AEO_agent/">Northwind Analytics</a> ·
+  <a href="https://amrit-mishra07.github.io/AEO_agent/tools/">Acme Tools</a>
+</p>
+
+## Read a report
+
+In the [Northwind example](https://amrit-mishra07.github.io/AEO_agent/#citations), Gemini links to the site twice, mentions it once without a link, and leaves it out once. That's a **50% citation frequency**. The **75/100 AEO score** also accounts for the site's technical health and content.
+
+| Question | Where to look |
+| --- | --- |
+| Which page earned a citation? | Open **AI visibility** and expand “best customer analytics api” to see the answer excerpt and the source URL ending in `/docs/api`. |
+| What should I fix first? | Open [Priority fixes](https://amrit-mishra07.github.io/AEO_agent/#priority-fixes) to inspect the missing canonical tag and the proposed HTML. |
+| How could I improve the answer? | Compare a passage with its [suggested rewrite](https://amrit-mishra07.github.io/AEO_agent/#rewrites). Check the facts before publishing. |
+| How do I share the findings? | Use **Copy summary** for an issue or **Print PDF** for a review. |
 
 <details>
-<summary>See the full app in dark mode and on mobile</summary>
+<summary>Preview the audit form and mobile experience</summary>
 
-![Starting an audit in dark mode](docs/screenshots/home-dark.png)
+![Full app audit form in dark mode](docs/screenshots/home-dark.png)
 
-<img src="docs/screenshots/home-mobile.png" width="38%" alt="Mobile audit form"> <img src="docs/screenshots/report-mobile.png" width="38%" alt="Mobile audit report">
+<p align="center">
+  <img src="docs/screenshots/home-mobile.png" width="40%" alt="Entering a site URL on mobile">
+  <img src="docs/screenshots/report-mobile.png" width="40%" alt="Reviewing the score breakdown on mobile">
+</p>
 
 </details>
 
-## What the results mean
-
-AEO stands for answer engine optimization. For example, a developer publishing a documentation site can test a question customers ask, see which sources Gemini uses, and improve an unclear answer on the relevant page.
-
-The crawler reads the initial HTML of up to ten pages, following links one level deep. The report checks SEO, structured data, and how clearly the content answers questions. Add up to five queries to sample Gemini responses with Google Search. The report separates sources, mentions and ungrounded answers.
-
-| Score component | With queries | Without queries |
-| --- | ---: | ---: |
-| SEO | 30% | 35% |
-| Structured data | 20% | 25% |
-| Content | 30% | 40% |
-| AI visibility | 20% | — |
-
-These are the default weights when all requested checks succeed. The score is a project-specific diagnostic. It cannot predict rankings or future citations. Gemini answers vary, and JavaScript-rendered text may be missing. Review generated markup, rewrites and the optional `llms.txt` before publishing.
-
-For a useful comparison, save the first report, make a change and rerun the same questions with **Run fresh**. Otherwise matching completed audits can be reused for seven days.
-
 ## Quickstart
 
-Use Node.js 22 and npm. Native SQLite installation may require Python 3, Make and a C++ compiler.
+The public demo uses sample data. To audit your own site, run the full app with **Node.js 22**, npm and a [Gemini API key](https://aistudio.google.com/apikey). You can also [use Docker](#docker-hosting).
 
 ```sh
 git clone https://github.com/Amrit-mishra07/AEO_agent.git
@@ -66,21 +69,52 @@ npm ci
 cp .env.example .env.local
 ```
 
-Set `GEMINI_API_KEY` in `.env.local` using a [Google AI Studio key](https://aistudio.google.com/apikey). Run `npm run dev` and open [localhost:3000](http://localhost:3000). The [sample report](http://localhost:3000/demo) works without credentials.
+Set `GEMINI_API_KEY` in `.env.local`, then start the app.
 
-| Variable | Purpose |
+```sh
+npm run dev
+```
+
+1. Open [localhost:3000](http://localhost:3000) and enter a public URL you have permission to audit.
+2. Select **Add queries** and enter up to five questions your audience asks. Leave this blank to skip the citation check.
+3. Select **Run audit**. Review the cited sources and the highest-priority fix before editing your site.
+4. After publishing a change, repeat the same questions with **Options → Run fresh**. The app can reuse matching completed reports for seven days.
+
+If the native SQLite dependency needs to compile, install Python 3, Make and a C++ compiler. The [local demo](http://localhost:3000/demo) works without a key.
+
+## How scoring works
+
+The crawler reads the initial HTML of up to ten pages, following links one level from the starting URL. Content that appears only after JavaScript runs may be missing.
+
+| Component | What the audit checks | With queries | Without queries |
+| --- | --- | ---: | ---: |
+| Technical SEO | Titles, headings, canonical tags, image descriptions and indexing signals | 30% | 35% |
+| Structured data | Missing or incomplete schema markup | 20% | 25% |
+| Content readiness | Direct answers, definitions, specific facts, structure, FAQs and quotable passages | 30% | 40% |
+| AI visibility | Source links and brand mentions in Gemini responses | 20% | — |
+
+These weights apply when all checks succeed. Failed queries are excluded. The report labels answers produced without live search separately. **Citation frequency** counts links in search responses. **AI visibility** also gives partial credit for mentions and accounts for the tone of the answer.
+
+Results depend on the questions, model and time of the audit. A score cannot predict future citations or search rankings. Review generated HTML, JSON-LD, rewrites and the optional `llms.txt` before using them.
+
+[Explore the scoring guide](https://amrit-mishra07.github.io/AEO_agent/methodology/) · [Inspect the scoring code](src/utils/scoring.js)
+
+## Configuration
+
+| Environment variable | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Server key for scoring, search and generated fixes |
-| `AEO_API_KEY` | Shared access password for running audits, viewing reports and using the audit API |
-| `GEMINI_MODEL` | Optional model override, defaults to `gemini-3.5-flash-lite` |
+| `GEMINI_API_KEY` | Server key for Gemini scoring, search and suggested fixes. A user can supply a key for one audit under **Options**. |
+| `AEO_API_KEY` | Shared password for the audit form, reports, history and audit API. The browser username is `aeo`. |
+| `GEMINI_MODEL` | Optional model override. Defaults to `gemini-3.5-flash-lite`. |
 
-**Before sharing a hosted instance**, set a long random `AEO_API_KEY` and use HTTPS. The browser username is `aeo`. Without this password anyone with access can run audits against your quota and read the shared history. Everyone with the password shares the same reports.
+> [!WARNING]
+> Set a long random `AEO_API_KEY` and use HTTPS before exposing the app to others. Without a password, anyone who can reach the app can use your Gemini quota and read the audit history. All signed-in users share the same reports.
 
-Audit only public pages you have permission to inspect. Page content and questions are sent to Gemini. URLs, queries and results are saved in SQLite at `data/audits.db`. Keep secrets and private URLs out of submissions.
+Page content and queries go to Gemini. A personal Gemini key entered in the form passes through the server running the audit. SQLite stores URLs, questions and results in `data/audits.db`. Keep credentials and confidential information out of submitted URLs and questions.
 
 ## Docker hosting
 
-Build a local container with a persistent volume. Set both keys in `.env.local` first.
+From the repository root, set both keys in `.env.local`. This command binds the app to [localhost:3000](http://localhost:3000) and keeps the database in a named volume.
 
 ```sh
 docker build -t aeo-agent .
@@ -88,40 +122,57 @@ docker run --rm -p 127.0.0.1:3000:3000 --env-file .env.local \
   -v aeo-data:/app/data aeo-agent
 ```
 
-### Hugging Face Spaces
+The full app runs audits in the Node.js process. Use a long-running container with a writable `/app/data` directory. GitHub Pages serves only the static demo.
 
-1. [Create a Space](https://huggingface.co/new-space) using **Docker**, a blank template and **CPU Basic**.
-2. In **Settings → Secrets**, add `GEMINI_API_KEY` and `AEO_API_KEY`. Keep both out of the uploaded files.
-3. Upload the contents of the Docker bundle to the Space repository root, including this README and the Dockerfile. To produce the bundle from a clean checkout, run the command below and extract the ZIP first.
-4. Once the Space is running, open the direct app URL in a new tab. Check `/api/health` and sign in as `aeo` with your access password.
+<details>
+<summary>Deploy to Hugging Face Spaces</summary>
+
+1. [Create a Space](https://huggingface.co/new-space) with **Docker**, the blank template and **CPU Basic**.
+2. Add `AEO_API_KEY` and `GEMINI_API_KEY` under **Settings → Secrets**.
+3. Run the following command from a clean checkout. It packages the app with the [Space README](docs/space/README.md) at the archive root and excludes local secrets and audit history.
 
 ```sh
-git archive -o ../aeo-agent-space.zip HEAD -- Dockerfile .dockerignore README.md LICENSE \
-  package.json package-lock.json next.config.mjs jsconfig.json src public \
-  docs/screenshots/{home-dark,home-mobile,report,report-mobile}.png
+git archive -o ../aeo-agent-space.zip --add-file=docs/space/README.md HEAD -- \
+  Dockerfile .dockerignore LICENSE package.json package-lock.json next.config.mjs jsconfig.json src public
 ```
 
-The [free CPU tier](https://huggingface.co/docs/hub/spaces-overview) can sleep and its default disk is temporary. Save important reports before restarts or rebuilds. For durable history, mount a writable volume at `/app/data` on a Docker host. [Gemini usage and search charges](https://ai.google.dev/gemini-api/docs/pricing) are separate from hosting.
+Extract the ZIP and upload its contents to the root of the Space repository. Open the direct app URL, sign in as `aeo` and check `/api/health`.
+
+The [free CPU tier](https://huggingface.co/docs/hub/spaces-overview) can sleep and has temporary storage. Export important reports before a restart. [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) is separate from hosting.
+
+</details>
 
 ## API
 
-Use `Authorization: Bearer <AEO_API_KEY>` when access control is enabled. The example assumes the password is exported in your shell.
+The full app exposes a JSON API. If you enabled access control, export `AEO_API_KEY` in your shell before running the example. Replace the sample URL and question with your own.
 
 ```sh
-curl http://localhost:3000/api/audit \
+curl -sS http://localhost:3000/api/audit \
   -H "Authorization: Bearer $AEO_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com","keywords":["What is Example Domain used for?"]}'
 ```
 
-- `POST /api/audit` returns an audit ID. Include `"forceRefresh": true` to bypass the cache.
-- `GET /api/audit?id=<id>` returns progress and results. Open `/audit/<id>` for the report.
-- `GET /api/audit` lists recent audits.
-- `GET /api/health` checks SQLite and server key configuration. It makes no Gemini request.
+A new audit returns HTTP `201` with an ID. A cache hit returns HTTP `200` with `isCached: true`. Include `"forceRefresh": true` in the request body to start a fresh run.
+
+| Endpoint | Result |
+| --- | --- |
+| `POST /api/audit` | Starts an audit. Accepts a public `url` and an optional `keywords` array of up to five questions. |
+| `GET /api/audit?id=<id>` | Poll until `status` is `completed` or `failed`. Open `/audit/<id>` to view the report. |
+| `GET /api/audit` | Lists the 20 most recent audits. |
+| `GET /api/health` | Checks SQLite and server key configuration without calling Gemini. |
+
+The server allows two concurrent audits and five submission requests per IP per ten minutes. If you receive HTTP `429`, wait before retrying.
 
 ## Development
 
-The full app uses Next.js App Router, React, Cheerio, SQLite and the Google Gen AI SDK. The static app in `showcase/` reuses the report components and fixtures. GitHub Actions tests both builds and publishes only `showcase/out` from `main`.
+| Area | Entry points |
+| --- | --- |
+| Audit pipeline | [Next.js route](src/app/api/audit/route.js) · [Crawler](src/lib/crawler.js) · [Citation checks](src/lib/citation-probe.js) |
+| Reports | [View model](src/view/audit-view-model.js) · [React components](src/components/report) · [SQLite storage](src/lib/db.js) |
+| Static demo | [Pages app](showcase/app) · [Sample reports](src/view/fixtures/sample-audit.js) · [Deployment workflow](.github/workflows/ci.yml) |
+
+Run the same checks as CI before opening a pull request. Browser tests require Google Chrome. Set `CHROME_PATH` for a custom installation.
 
 ```sh
 npm run lint
@@ -130,6 +181,8 @@ npm run build && npm run test:browser
 npm run build:demo && node tests/pages.mjs
 ```
 
-Browser checks use Google Chrome. Set `CHROME_PATH` if Chrome is installed in a custom location. The test suite uses fixtures and a local mock site.
+[Report a bug](https://github.com/Amrit-mishra07/AEO_agent/issues/new) with steps to reproduce, expected behavior and actual results. Remove keys, private URLs and personal data from logs and screenshots.
 
-[MIT license](LICENSE) · [Report a problem](https://github.com/Amrit-mishra07/AEO_agent/issues)
+## License
+
+Released under the [MIT License](LICENSE).
