@@ -192,8 +192,13 @@ describe('End-to-End View Integration with Raw Database Shapes', () => {
     expect(contentFix.title).toBe('Low extractability on /');
     expect(contentFix.codeSnippet).toContain('Acme Analytics is an open-source');
 
-    // Verify Uncited query is populated from query without undefined
-    const visibilityFix = fixes.find(f => f.category === 'AI Visibility');
+    // Only a live search can establish a missing citation.
+    expect(fixes.some(f => f.category === 'AI Visibility')).toBe(false);
+    const live = toAuditViewModel({
+      ...rawDbAudit,
+      citations: [{ ...rawDbAudit.citations[1], ai_engine: 'Gemini (Google Search Grounded)' }],
+    });
+    const visibilityFix = extractPriorityFixes(live).find(f => f.category === 'AI Visibility');
     expect(visibilityFix).toBeDefined();
     expect(visibilityFix.title).toBe('Uncited for query: "product analytics tools"');
   });

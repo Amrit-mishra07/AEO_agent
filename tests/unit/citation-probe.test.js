@@ -11,6 +11,11 @@ describe('Citation Probe & Apex Domain Matching', () => {
     expect(getApexDomain('simple.org')).toBe('simple.org');
   });
 
+  it('does not credit a different tenant on a shared hosting domain', () => {
+    const result = { text: 'Another site', sources: [{ url: 'https://other.vercel.app' }] };
+    expect(analyzeCitation(result, 'https://myportfolio.vercel.app', 'portfolio').citationType).toBe('not_cited');
+  });
+
   it('detects sentiment accurately from context sentences', () => {
     expect(detectSentiment('Stripe is the best and recommended payment solution for modern SaaS.')).toBe('recommended');
     expect(detectSentiment('The legacy tool has several drawbacks, expensive pricing, and steep learning curve.')).toBe('criticized');

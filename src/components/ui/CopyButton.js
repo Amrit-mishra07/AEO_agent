@@ -28,12 +28,13 @@ export default function CopyButton({
   const [isCopied, setIsCopied] = useState(false);
 
   const handleCopy = async () => {
-    if (!text) return;
+    const value = typeof text === 'function' ? text() : text;
+    if (!value) return;
 
     let success = false;
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(value);
         success = true;
       } else {
         throw new Error('Clipboard API unavailable');
@@ -42,7 +43,7 @@ export default function CopyButton({
       // Fallback method using temporary textarea
       try {
         const textarea = document.createElement('textarea');
-        textarea.value = text;
+        textarea.value = value;
         textarea.style.position = 'fixed';
         textarea.style.top = '-9999px';
         textarea.style.left = '-9999px';

@@ -77,7 +77,7 @@ export function ToastProvider({ children }) {
               borderRadius: 'var(--radius-sm)',
               boxShadow: 'var(--shadow-md)',
               fontSize: '0.8125rem',
-              maxWidth: '360px',
+              maxWidth: 'min(360px, calc(100vw - 40px))',
             }}
           >
             {getIcon(t.type)}

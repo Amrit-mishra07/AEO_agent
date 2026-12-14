@@ -1,3 +1,5 @@
+import { isSearchResponse } from './audit-view-model';
+
 /**
  * Pure helper to extract and rank the Top 5 priority fixes from an audit view-model.
  * Deterministic ranking: Critical SEO > Required Schema Gaps > Weak Content > Missing Citations.
@@ -59,7 +61,7 @@ export function extractPriorityFixes(audit) {
   // 3. Low Content Extractability (< 65 score)
   const contentScores = audit.contentScores || [];
   for (const page of contentScores) {
-    if ((page.overallPageScore || 0) < 65) {
+    if (!page.isPageFailed && (page.overallPageScore || 0) < 65) {
       const targetUrl = page.pageUrl || page.url;
       let pathname = 'audited page';
       if (targetUrl) {
@@ -91,7 +93,7 @@ export function extractPriorityFixes(audit) {
   }
 
   // 4. Missing Citations
-  const citations = audit.citations || [];
+  const citations = (audit.citations || []).filter(isSearchResponse);
   const uncited = citations.filter(c => c.status === 'not_cited' || c.citationType === 'not_cited');
   if (uncited.length > 0 && citations.length > 0) {
     const firstUncited = uncited[0];

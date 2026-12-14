@@ -1,5 +1,5 @@
 import { generateGroundedSearch, generateContent } from './gemini.js';
-import { URL } from 'url';
+import { getDomain } from 'tldts';
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -9,26 +9,8 @@ const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
  * @returns {string}
  */
 export function getApexDomain(urlOrHostname) {
-  try {
-    let hostname = urlOrHostname;
-    if (urlOrHostname.includes('://')) {
-      hostname = new URL(urlOrHostname).hostname;
-    }
-    hostname = hostname.replace(/^www\./i, '').toLowerCase();
-
-    const parts = hostname.split('.');
-    if (parts.length <= 2) return hostname;
-
-    const secondLevelTlds = ['co.uk', 'com.au', 'co.in', 'org.uk', 'gov.uk', 'co.nz', 'co.za', 'com.br', 'co.jp'];
-    const lastTwo = parts.slice(-2).join('.');
-    if (secondLevelTlds.includes(lastTwo) && parts.length >= 3) {
-      return parts.slice(-3).join('.');
-    }
-
-    return parts.slice(-2).join('.');
-  } catch {
-    return urlOrHostname;
-  }
+  // Include private suffixes so two projects on the same host stay distinct.
+  return getDomain(urlOrHostname, { allowPrivateDomains: true }) || urlOrHostname;
 }
 
 /**
@@ -236,7 +218,7 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
         engine: 'Gemini',
         isUngrounded: false,
         isCited: false,
-        citationType: 'not_cited',
+        citationType: 'failed',
         sourceUrl: null,
         sentiment: 'neutral',
         competitors: [],

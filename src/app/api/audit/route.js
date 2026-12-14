@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAuthorized } from '@/lib/audit-access';
 import { 
   createAudit, 
   updateAudit, 
@@ -11,8 +12,10 @@ import {
   addCitations,
   addContentScores, 
   addFixes,
-  countActiveAudits
+  countActiveAudits,
+  findRecentCompletedAudit
 } from '@/lib/db';
+import { withGeminiApiKey } from '@/lib/gemini';
 import { crawlSite, validateSafeUrl } from '@/lib/crawler';
 import { analyzeSEO } from '@/lib/seo-analyzer';
 import { analyzeSchemas } from '@/lib/schema-analyzer';
@@ -36,16 +39,6 @@ const MAX_REQUESTS_PER_WINDOW = 5;
 // Concurrency limiter across runtime instance
 let activeAuditsCount = 0;
 const MAX_CONCURRENT_AUDITS = 2;
-
-function isAuthorized(request) {
-  if (process.env.AEO_API_KEY) {
-    const authHeader = request.headers.get('authorization') || '';
-    const apiKeyHeader = request.headers.get('x-api-key') || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : apiKeyHeader.trim();
-    return token === process.env.AEO_API_KEY;
-  }
-  return true;
-}
 
 function getActiveAuditsCount() {
   try {
@@ -89,7 +82,7 @@ function getClientIp(request) {
 
 // GET: list audits or get single audit
 export async function GET(request) {
-  if (!isAuthorized(request)) {
+  if (!isAuthorized(request.headers)) {
     return NextResponse.json({ error: 'Unauthorized: Invalid or missing API key' }, { status: 401 });
   }
 
@@ -106,7 +99,7 @@ export async function GET(request) {
 // POST: create and run audit
 export async function POST(request) {
   // 1. Optional API key authentication if configured
-  if (!isAuthorized(request)) {
+  if (!isAuthorized(request.headers)) {
     return NextResponse.json({ error: 'Unauthorized: Invalid or missing API key' }, { status: 401 });
   }
 
@@ -119,7 +112,45 @@ export async function POST(request) {
     );
   }
 
-  // 3. Concurrency limiter (max 2 active simultaneous runs)
+  const invalid = error => NextResponse.json({ error }, { status: 400 });
+  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    return invalid('Expected an application/json request.');
+  }
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid('Expected a JSON object.');
+  if (typeof body.url !== 'string' || !body.url.trim()) return invalid('URL is required');
+
+  const { keywords: queries = [], forceRefresh = false } = body;
+  if (!Array.isArray(queries) || queries.length > 5 || queries.some(q => typeof q !== 'string' || !q.trim())) {
+    return invalid('Provide up to five nonempty text queries.');
+  }
+  if (typeof forceRefresh !== 'boolean') return invalid('forceRefresh must be a boolean.');
+  if ([body.apiKey, body.geminiApiKey].some(key => key !== undefined && typeof key !== 'string')) {
+    return invalid('The Gemini API key must be text.');
+  }
+  const url = body.url.trim();
+  const keywords = [...new Set(queries.map(q => q.trim()))];
+  const effectiveApiKey = request.headers.get('x-gemini-api-key')?.trim() || body.apiKey?.trim() || body.geminiApiKey?.trim();
+
+  // Early SSRF check
+  const safety = await validateSafeUrl(url);
+  if (!safety.valid) {
+    return NextResponse.json({ error: `Disallowed URL: ${safety.reason}` }, { status: 400 });
+  }
+
+  if (!forceRefresh) {
+    const cachedAudit = findRecentCompletedAudit(url, 7, keywords);
+    if (cachedAudit) {
+      return NextResponse.json({
+        id: cachedAudit.id,
+        status: 'completed',
+        stage: 'completed',
+        isCached: true
+      }, { status: 200 });
+    }
+  }
+
+  // The crawler and database share the same capacity regardless of who pays for Gemini.
   if (getActiveAuditsCount() >= MAX_CONCURRENT_AUDITS) {
     return NextResponse.json(
       { error: 'Server capacity reached. A maximum of 2 audits can run simultaneously. Please retry shortly.' },
@@ -127,32 +158,17 @@ export async function POST(request) {
     );
   }
 
-  const body = await request.json();
-  const { url, keywords = [] } = body;
-  
-  // Validate URL
-  if (!url) return NextResponse.json({ error: 'URL is required' }, { status: 400 });
-
-  // Early SSRF check
-  const safety = await validateSafeUrl(url);
-  if (!safety.valid) {
-    return NextResponse.json({ error: `Disallowed URL: ${safety.reason}` }, { status: 400 });
-  }
-  
   // Create audit record
   const audit = createAudit(url, keywords);
   const auditId = audit.id;
   
-  // Start the audit process (don't await — let it run asynchronously)
-  runAudit(auditId, url, keywords).catch(err => {
-    console.error(`Audit ${auditId} failed:`, err);
-    updateAudit(auditId, { 
-      status: 'failed', 
-      current_stage: 'failed',
-      error_message: err?.message || 'Audit execution failed'
-    });
-  });
-  
+  // Start the audit process (don't await — let it run asynchronously, scoped with user key if provided)
+  const auditExecution = effectiveApiKey
+    ? withGeminiApiKey(effectiveApiKey, () => runAudit(auditId, url, keywords))
+    : runAudit(auditId, url, keywords);
+
+  auditExecution.catch(err => console.error('Could not save audit failure', auditId, err));
+
   return NextResponse.json({ id: auditId, status: 'running', stage: 'pending' }, { status: 201 });
 }
 
@@ -163,6 +179,13 @@ async function runAudit(auditId, url, keywords) {
     
     // Step 1: Crawl the site (with SSRF protection & timeout guards)
     const pages = await crawlSite(url, { maxPages: 10, maxDepth: 1 });
+    if (!pages.length) {
+      updateAudit(auditId, {
+        status: 'failed', current_stage: 'failed',
+        error_message: 'No readable pages found. Check the URL and whether the site allows crawling.',
+      });
+      return;
+    }
     addPages(auditId, pages);
     
     // Step 2: SEO Analysis
@@ -217,9 +240,8 @@ async function runAudit(auditId, url, keywords) {
     
     // Step 6: Empirical Citation Probing (Google Search Grounding)
     updateAuditStage(auditId, 'citation');
-    let citationScore = null;
     let citationResults = null;
-    const hasKeywords = Array.isArray(keywords) && keywords.length > 0;
+    const hasKeywords = keywords.length > 0;
 
     try {
       if (hasKeywords) {
@@ -232,9 +254,6 @@ async function runAudit(auditId, url, keywords) {
         if (citationResults?.results?.length > 0) {
           addCitations(auditId, citationResults.results);
         }
-        if (citationResults?.summary?.visibilityRate !== null && citationResults?.summary?.visibilityRate !== undefined) {
-          citationScore = formatScore(citationResults.summary.visibilityRate);
-        }
       }
     } catch (e) {
       console.error('Citation probing failed:', e);
@@ -244,7 +263,7 @@ async function runAudit(auditId, url, keywords) {
     updateAuditStage(auditId, 'fixes');
     try {
       const lowExtractabilityPages = (contentResults?.pageScores || [])
-        .filter(p => (p.overallPageScore || 0) < 70)
+        .filter(p => !p.error && p.overallPageScore < 70)
         .map(p => ({
           pageUrl: p.url,
           pageData: pages.find(pg => pg.url === p.url) || {},
@@ -273,13 +292,15 @@ async function runAudit(auditId, url, keywords) {
     
     // Calculate decoupled scores
     const technicalScore = calculateTechnicalReadinessScore(seoScore, schemaScore, contentScore);
-    const calculatedVis = calculateVisibilityScore(citationResults?.results);
-    const visibilityScore = hasKeywords ? (calculatedVis !== null ? calculatedVis : citationScore) : null;
+    const visibilityScore = calculateVisibilityScore(citationResults?.results);
+    const incomplete = contentScore == null || contentResults?.pageScores?.some(page => page.error) ||
+      (hasKeywords && (citationResults?.results?.length !== keywords.length || citationResults.results.some(c => c.status === 'failed')));
     const overallScore = calculateOverallScore(seoScore, schemaScore, contentScore, visibilityScore);
     
     // Update audit with complete results
     updateAudit(auditId, {
       status: 'completed',
+      ...(incomplete && { cache_key: null }),
       current_stage: 'completed',
       technical_score: technicalScore,
       visibility_score: visibilityScore,
@@ -299,7 +320,6 @@ async function runAudit(auditId, url, keywords) {
       current_stage: 'failed',
       error_message: error?.message || 'Pipeline execution failed'
     });
-    throw error;
   } finally {
     activeAuditsCount = Math.max(0, activeAuditsCount - 1);
   }

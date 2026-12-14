@@ -186,6 +186,10 @@ export function initializeDB(db) {
   addColumnIfNotExists(db, 'citations', 'sentiment', "TEXT DEFAULT 'neutral'");
   addColumnIfNotExists(db, 'citations', 'competitors', 'TEXT');
 
+  // Old reports have no cache key and remain available in history.
+  addColumnIfNotExists(db, 'audits', 'cache_key', 'TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_audits_cache ON audits(cache_key, completed_at DESC)');
+
   // Run startup crash recovery sweeper
   cleanupStaleAudits(db);
 }
@@ -199,18 +203,26 @@ export function countActiveAudits(customDb = null) {
 // CRUD operations:
 // All are SYNCHRONOUS (no async/await)
 
-export function createAudit(url, keywords) {
+function auditCacheKey(url, keywords) {
+  const target = new URL(url);
+  target.hash = '';
+  const queries = keywords.map(q => q.trim().toLowerCase());
+  return JSON.stringify([target.href, [...new Set(queries)].sort()]);
+}
+
+export function createAudit(url, keywords = []) {
   const db = getDB();
   const id = uuidv4();
   const stmt = db.prepare(`
-    INSERT INTO audits (id, url, keywords, status, current_stage)
-    VALUES (@id, @url, @keywords, 'pending', 'pending')
+    INSERT INTO audits (id, url, keywords, cache_key, status, current_stage)
+    VALUES (@id, @url, @keywords, @cache_key, 'pending', 'pending')
   `);
   
   stmt.run({
     id,
     url,
-    keywords: Array.isArray(keywords) ? keywords.join(', ') : keywords
+    keywords: keywords.length ? JSON.stringify(keywords) : '',
+    cache_key: auditCacheKey(url, keywords),
   });
   
   return getAudit(id);
@@ -249,6 +261,7 @@ export function getAudit(id) {
   const audit = db.prepare('SELECT * FROM audits WHERE id = ?').get(id);
   
   if (!audit) return null;
+  delete audit.cache_key;
   
   return {
     ...audit,
@@ -262,7 +275,30 @@ export function getAudit(id) {
 
 export function listAudits(limit = 20) {
   const db = getDB();
-  return db.prepare('SELECT * FROM audits ORDER BY created_at DESC LIMIT ?').all(limit);
+  const rows = db.prepare(`
+    SELECT *, EXISTS(SELECT 1 FROM pages WHERE audit_id = audits.id) AS has_pages
+    FROM audits ORDER BY created_at DESC LIMIT ?
+  `).all(limit);
+  return rows.map(row => {
+    if (row.status === 'completed' && !row.has_pages) {
+      row.status = row.current_stage = 'failed';
+      row.overall_score = null;
+    }
+    delete row.has_pages;
+    delete row.cache_key;
+    return row;
+  });
+}
+
+export function findRecentCompletedAudit(targetUrl, maxAgeDays = 7, keywords = []) {
+  const match = getDB().prepare(`
+    SELECT id FROM audits
+    WHERE cache_key = ? AND status = 'completed'
+      AND datetime(COALESCE(completed_at, created_at)) >= datetime('now', '-' || ? || ' days')
+      AND EXISTS (SELECT 1 FROM pages WHERE audit_id = audits.id)
+    ORDER BY COALESCE(completed_at, created_at) DESC LIMIT 1
+  `).get(auditCacheKey(targetUrl, keywords), maxAgeDays);
+  return match ? getAudit(match.id) : null;
 }
 
 export function addPages(auditId, pages) {
@@ -365,7 +401,7 @@ export function addCitations(auditId, citations) {
         source_url: item.source_url || item.sourceUrl || null,
         snippet: item.citationContext || item.snippet || null,
         ai_engine: item.engine || item.ai_engine || null,
-        citation_type: item.citationType || (item.isCited ? 'grounded_citation' : 'not_cited'),
+        citation_type: item.status === 'failed' ? 'failed' : item.citationType || (item.isCited ? 'grounded_citation' : 'not_cited'),
         sentiment: item.sentiment || 'neutral',
         competitors: compStr
       });
@@ -392,7 +428,6 @@ export function addContentScores(auditId, scores) {
 
   const insertMany = db.transaction((items) => {
     for (const item of items) {
-      if (item.error && !item.overallPageScore && !item.scores) continue;
       const feedbackStr = typeof item.feedback === 'object' && item.feedback !== null
         ? JSON.stringify(item.feedback)
         : (item.feedback || '');
@@ -410,7 +445,7 @@ export function addContentScores(auditId, scores) {
         scannable_structure: item.scores?.scannableStructure ?? item.scannable_structure ?? 0,
         faq_presence: item.scores?.faqPresence ?? item.faq_presence ?? 0,
         citation_readiness: item.scores?.citationReadiness ?? item.citation_readiness ?? 0,
-        overall_page_score: item.overallPageScore ?? item.overall_page_score ?? 0,
+        overall_page_score: item.error ? null : item.overallPageScore ?? item.overall_page_score ?? null,
         feedback: feedbackStr,
         suggested_improvements: improvementsStr
       });

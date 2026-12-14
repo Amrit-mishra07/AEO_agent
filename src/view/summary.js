@@ -1,3 +1,4 @@
+import { summarizeCitations } from './audit-view-model';
 import { extractPriorityFixes } from './priority';
 
 /**
@@ -10,10 +11,9 @@ export function generateExecutiveSummary(audit) {
   const grade = audit.grade || audit.scores?.grade || 'F';
   const domain = audit.domain || 'Target site';
   const crawledCount = audit.pages?.length || 1;
-  const citations = audit.citations || [];
-  const probedCount = citations.length;
-  const citedCount = citations.filter(c => c.status === 'cited' || c.citationType === 'grounded_citation').length;
-  const mentionedCount = citations.filter(c => c.status === 'mentioned' || c.citationType === 'brand_mention').length;
+  const { groundedEligibleCount: probedCount, groundedCount: citedCount, mentionCount: mentionedCount } =
+    audit.citationsSummary ?? summarizeCitations(audit.citations);
+  const requested = audit.keywords?.length || audit.citations?.length;
 
   let headline = 'Critical Synthesis Deficits';
   let verdictText = `The site currently exhibits significant barriers to AI answer engine extraction. Crawlers and LLMs struggle to parse entity facts cleanly.`;
@@ -47,6 +47,8 @@ export function generateExecutiveSummary(audit) {
   // Citation Highlight
   if (probedCount > 0) {
     keyHighlights.push(`Gemini cited the domain in ${citedCount} of ${probedCount} test queries (${mentionedCount} brand mention(s)).`);
+  } else if (requested) {
+    keyHighlights.push('No live search responses were available for the requested queries.');
   } else {
     keyHighlights.push(`AI visibility unprobed (no target customer queries were provided).`);
   }
@@ -60,8 +62,9 @@ export function generateExecutiveSummary(audit) {
     keyHighlights,
     probedCount,
     crawledCount,
-    citationDisclaimer: probedCount > 0 
-      ? `Probed with Gemini 2.5 and Google Search Grounding across ${probedCount} test queries. Generative citations vary; small sample size.` 
+    citationDisclaimer: probedCount > 0
+      ? 'Counts include successful Gemini searches only. Answers may vary across runs.'
+      : requested ? 'Live search results were unavailable.'
       : 'No citation probe was run because no customer questions were entered.',
   };
 }
@@ -88,7 +91,7 @@ export function generatePlainTextSummary(audit, reportUrl = '') {
     `- Technical SEO: ${audit.seoScore ?? '—'}/100`,
     `- Schema Markup: ${audit.schemaScore ?? '—'}/100`,
     `- Content Extractability: ${audit.contentScore ?? '—'}/100`,
-    `- AI Citation Visibility: ${audit.citationScore !== null ? `${audit.citationScore}%` : 'Unprobed'}`,
+    `- AI Citation Visibility: ${audit.citationScore != null ? `${audit.citationScore}/100` : audit.keywords?.length ? 'Unavailable' : 'Unprobed'}`,
     ``,
   ];
 

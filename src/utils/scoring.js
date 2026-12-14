@@ -120,7 +120,9 @@ export function calculateTechnicalReadinessScore(seoScore, schemaScore, contentS
  * @returns {number|null}
  */
 export function calculateVisibilityScore(citations = []) {
-  if (!citations || citations.length === 0) return null;
+  citations = (citations || []).filter(c =>
+    c.status !== 'failed' && c.citationType !== 'failed' && c.citation_type !== 'failed');
+  if (!citations.length) return null;
   
   let totalScore = 0;
   for (const c of citations) {

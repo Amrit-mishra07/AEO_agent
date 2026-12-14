@@ -1,3 +1,4 @@
+import { DEFAULT_GEMINI_MODEL } from '@/config/site';
 import { NextResponse } from 'next/server';
 import { getDB } from '@/lib/db';
 
@@ -34,7 +35,7 @@ export async function GET() {
       },
       gemini_ai: {
         configured: geminiConfigured,
-        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+        model: DEFAULT_GEMINI_MODEL
       }
     },
     responseTimeMs: Date.now() - startTime

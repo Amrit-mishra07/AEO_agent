@@ -1,11 +1,12 @@
-import { normalizeCompetitors } from './audit-view-model';
+import { isSearchResponse, normalizeCompetitors } from './audit-view-model';
 
 /**
  * Computes competitor share of voice from empirical Gemini citation probe results.
  */
 
 export function computeShareOfVoice(citations = [], targetDomain = 'Your Domain') {
-  if (!Array.isArray(citations) || citations.length === 0) {
+  citations = Array.isArray(citations) ? citations.filter(isSearchResponse) : [];
+  if (!citations.length) {
     return {
       entities: [],
       totalProbes: 0,

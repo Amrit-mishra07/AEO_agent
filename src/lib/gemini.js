@@ -1,6 +1,31 @@
+import { DEFAULT_GEMINI_MODEL } from '@/config/site';
 import { GoogleGenAI } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const defaultApiKey = process.env.GEMINI_API_KEY;
+const ai = new GoogleGenAI({ apiKey: defaultApiKey });
+
+// Per-request API key override using AsyncLocalStorage
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+const apiKeyStorage = new AsyncLocalStorage();
+
+/**
+ * Run a callback with a specific Gemini API key scoped to the current async context.
+ * @param {string} apiKey
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export function withGeminiApiKey(apiKey, fn) {
+  return apiKeyStorage.run(apiKey, fn);
+}
+
+function getClient() {
+  const overrideKey = apiKeyStorage.getStore();
+  if (overrideKey && overrideKey !== defaultApiKey) {
+    return new GoogleGenAI({ apiKey: overrideKey });
+  }
+  return ai;
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -11,7 +36,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @returns {Promise<string>}
  */
 export async function generateContent(prompt, options = {}) {
-  const model = options.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = options.model || DEFAULT_GEMINI_MODEL;
   const config = {};
   
   if (options.temperature !== undefined) config.temperature = options.temperature;
@@ -24,7 +49,7 @@ export async function generateContent(prompt, options = {}) {
 
   while (retries > 0) {
     try {
-      const response = await ai.models.generateContent({
+      const response = await getClient().models.generateContent({
         model,
         contents: prompt,
         config: Object.keys(config).length > 0 ? config : undefined,
@@ -49,7 +74,7 @@ export async function generateContent(prompt, options = {}) {
  * @returns {Promise<{ text: string, sources: Array<{url: string, title: string}>, webSearchQueries: string[] }>}
  */
 export async function generateGroundedSearch(prompt, options = {}) {
-  const model = options.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = options.model || DEFAULT_GEMINI_MODEL;
   const config = {
     tools: [{ googleSearch: {} }]
   };
@@ -61,7 +86,7 @@ export async function generateGroundedSearch(prompt, options = {}) {
 
   while (retries > 0) {
     try {
-      const response = await ai.models.generateContent({
+      const response = await getClient().models.generateContent({
         model,
         contents: prompt,
         config,

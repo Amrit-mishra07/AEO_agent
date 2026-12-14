@@ -1,91 +1,38 @@
-import React from 'react';
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import AuditForm from '@/components/home/AuditForm';
 import RecentAudits from '@/components/home/RecentAudits';
-import HowItWorks from '@/components/home/HowItWorks';
-import TrustSection from '@/components/home/TrustSection';
 import SampleReportPreview from '@/components/home/SampleReportPreview';
-import { listAudits } from '@/lib/db';
-import { ArrowRight } from 'lucide-react';
+import Waves from '@/components/home/Waves';
+import { readHistory } from '@/lib/report-data';
 
 export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  const audits = listAudits() || [];
-
+export default async function HomePage() {
+  const audits = await readHistory();
   return (
-    <div className="container page-content">
-      {/* Above the Fold: Left-aligned Hero & Form */}
-      <section style={{ maxWidth: '780px', marginBottom: '2rem' }}>
-        <h1
-          style={{
-            fontSize: 'clamp(2rem, 4vw, 2.75rem)',
-            fontWeight: 800,
-            lineHeight: 1.15,
-            letterSpacing: '-0.03em',
-            marginBottom: '0.85rem',
-          }}
-        >
-          Does AI recommend your brand?
-        </h1>
-
-        <p
-          className="lead"
-          style={{
-            fontSize: '1.0625rem',
-            lineHeight: 1.55,
-            color: 'var(--text-2)',
-            marginBottom: '1.5rem',
-          }}
-        >
-          Paste your website. AEO Agent checks how ready it is for AI answer engines, tests whether Gemini cites you today, and drafts the fixes.
-        </p>
-
-        <React.Suspense fallback={null}>
-          <AuditForm />
-        </React.Suspense>
-
-        <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span className="text-muted text-xs">Want to see the output first?</span>
-          <Link
-            href="/demo"
-            style={{
-              fontSize: '0.8125rem',
-              color: 'var(--accent)',
-              fontWeight: 500,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-            }}
-          >
-            <span>Explore sample report</span>
-            <ArrowRight size={13} aria-hidden="true" />
-          </Link>
+    <>
+      <section className="hero" aria-labelledby="home-title">
+        <Waves/>
+        <div className="container">
+          <h1 id="home-title">Does AI recommend <span>your brand?</span></h1>
+          <p>See how Gemini finds, understands, and cites your website.</p>
+          <Suspense fallback={<div className="composer skeleton"/>}><AuditForm/></Suspense>
         </div>
       </section>
-
-      {/* 1. What you get: Real Report Preview */}
-      <SampleReportPreview />
-
-      {/* 2. How it works: 4-stage pipeline */}
-      <HowItWorks />
-
-      {/* 3. Why you can trust the numbers */}
-      <TrustSection />
-
-      {/* 4. Recent Audits Table */}
-      <section aria-labelledby="recent-audits-heading" style={{ marginTop: '3.5rem' }}>
-        <div style={{ marginBottom: '1.25rem' }}>
-          <h2 id="recent-audits-heading" style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.015em' }}>
-            Recent diagnostic runs
-          </h2>
-          <p className="text-muted text-sm">
-            Past crawl reports and performance snapshots.
-          </p>
-        </div>
-
-        <RecentAudits audits={audits} />
-      </section>
-    </div>
+      <div className="container home-sections">
+        {audits.length > 0 && (
+          <section id="recent-audits">
+            <div className="section-heading">
+              <h2>Recent audits</h2>
+              <Link href="/history">View all <ArrowRight size={16}/></Link>
+            </div>
+            <RecentAudits audits={audits} limit={3}/>
+          </section>
+        )}
+        <SampleReportPreview/>
+      </div>
+    </>
   );
 }

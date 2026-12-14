@@ -1,25 +1,39 @@
+import {
+  calculateOverallScore,
+  calculateTechnicalReadinessScore,
+  calculateVisibilityScore,
+} from '@/utils/scoring';
+
+function sampleReport(data) {
+  const { seo_score: seo, schema_score: schema, content_score: content, citations } = data;
+  const visibility = calculateVisibilityScore(citations);
+  return {
+    ...data,
+    keywords: citations.map(item => item.target_query).join(', '),
+    technical_score: calculateTechnicalReadinessScore(seo, schema, content),
+    visibility_score: visibility,
+    citation_score: visibility,
+    overall_score: calculateOverallScore(seo, schema, content, visibility),
+  };
+}
+
 /**
  * Static sample audit fixtures for the interactive /demo page and homepage preview.
  * Fictional brands with realistic, technically accurate diagnostic data. Zero invented runtime data.
  */
 
 export const SAMPLE_AUDIT_SCENARIOS = {
-  saas: {
+  saas: sampleReport({
     id: 'demo-northwind-analytics',
     url: 'https://northwind-analytics.example',
     domain: 'northwind-analytics.example',
-    keywords: 'best customer analytics api, b2b churn prediction tool, real-time funnel metrics',
     status: 'completed',
     current_stage: 'completed',
     created_at: '2026-10-01T14:30:00Z',
     completed_at: '2026-10-01T14:31:12Z',
-    overall_score: 74,
-    technical_score: 82,
     seo_score: 88,
     schema_score: 65,
-    content_score: 78,
-    visibility_score: 60,
-    citation_score: 60,
+    content_score: 77,
     llms_txt: `# Northwind Analytics — AI Engine Index
 > Real-time customer journey analytics and automated churn intelligence for modern SaaS teams.
 
@@ -37,7 +51,15 @@ export const SAMPLE_AUDIT_SCENARIOS = {
       { id: 'p2', url: 'https://northwind-analytics.example/product', title: 'Product Overview — Funnel & Retention Analysis', status_code: 200, is_spa: 0 },
       { id: 'p3', url: 'https://northwind-analytics.example/docs/api', title: 'API Reference — Real-time Event Streaming', status_code: 200, is_spa: 0 },
       { id: 'p4', url: 'https://northwind-analytics.example/pricing', title: 'Transparent Pricing — Starter to Enterprise', status_code: 200, is_spa: 0 },
-      { id: 'p5', url: 'https://northwind-analytics.example/blog/measuring-churn', title: 'How to Measure B2B Churn in 2026', status_code: 200, is_spa: 0 },
+      {
+        id: 'p5', url: 'https://northwind-analytics.example/blog/measuring-churn',
+        title: 'How to Measure B2B Churn in 2026', status_code: 200, is_spa: 0,
+        content_rewrite: JSON.stringify({
+          originalExcerpt: 'When our team sat down to review the quarter, one question kept coming up. How many customers had we lost?',
+          changes: ['Start with the formula and a worked example so readers can calculate churn immediately.'],
+          rewrittenContent: 'Customer churn rate is the percentage of customers you lose during a period. Divide the number lost by the number you had at the start, then multiply by 100. If you started the quarter with 200 customers and lost 10, your churn rate was 5%.',
+        }),
+      },
       { id: 'p6', url: 'https://northwind-analytics.example/app/dashboard', title: 'Console Login', status_code: 200, is_spa: 1, spa_warning: 'Client-side rendered React dashboard.' },
     ],
     seo_issues: [
@@ -150,24 +172,19 @@ export const SAMPLE_AUDIT_SCENARIOS = {
         competitors: 'Pendo, Heap, Gainsight',
       },
     ],
-  },
+  }),
 
-  clean: {
+  clean: sampleReport({
     id: 'demo-acme-dev',
     url: 'https://acme-tools.example',
     domain: 'acme-tools.example',
-    keywords: 'fast typescript build tool, zero config bundler',
     status: 'completed',
     current_stage: 'completed',
     created_at: '2026-10-02T10:00:00Z',
     completed_at: '2026-10-02T10:00:45Z',
-    overall_score: 94,
-    technical_score: 96,
-    seo_score: 98,
-    schema_score: 95,
+    seo_score: 100,
+    schema_score: 100,
     content_score: 92,
-    visibility_score: 90,
-    citation_score: 90,
     llms_txt: `# Acme Tools — Machine Readable Index\n> Zero-configuration native TypeScript bundler.`,
     pages: [
       { id: 'p1', url: 'https://acme-tools.example', title: 'Acme Tools — Fast TypeScript Bundler', status_code: 200, is_spa: 0 },
@@ -200,6 +217,15 @@ export const SAMPLE_AUDIT_SCENARIOS = {
         snippet: 'Acme Tools compiles TypeScript using native Rust workers, achieving 10x faster hot reload than standard tsc.',
         competitors: 'esbuild, swc, Turbopack',
       },
+      {
+        id: 'cit2',
+        target_query: 'zero config bundler',
+        ai_engine: 'Gemini 2.5 (Search Grounded)',
+        citation_type: 'grounded_citation',
+        source_url: 'https://acme-tools.example',
+        snippet: 'Acme Tools detects TypeScript entry points and bundles a project without a separate configuration file.',
+        competitors: 'Parcel, Vite',
+      },
     ],
-  },
+  }),
 };

@@ -16,6 +16,8 @@
 # next.js
 /.next/
 /out/
+/showcase/.next/
+/showcase/out/
 
 # production
 /build

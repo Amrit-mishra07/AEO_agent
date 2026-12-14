@@ -1,31 +1,27 @@
-import React from 'react';
+'use client';
+
 import Link from 'next/link';
-import { APP_NAME, REPO_URL } from '@/config/site';
+import { ArrowUpRight } from 'lucide-react';
+import { APP_NAME, DEMO_ONLY, DEMO_PATH, REPO_URL } from '@/config/site';
+import { useEffect, useState } from 'react';
 
 export default function Footer() {
+  const [health, setHealth] = useState(null);
+  useEffect(() => {
+    if (DEMO_ONLY) return;
+    fetch('/api/health').then(r => r.json()).then(data => setHealth(data.status)).catch(() => setHealth('offline'));
+  }, []);
   return (
-    <footer className="footer" role="contentinfo">
-      <div className="footer-inner">
-        <div>
-          <span>{APP_NAME} &bull; Open source (MIT) &bull; Built on Next.js and Gemini</span>
-        </div>
-
-        <div className="footer-links">
-          <Link href="/demo" className="footer-link">
-            Demo
-          </Link>
-          <Link href="/methodology" className="footer-link">
-            Methodology
-          </Link>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-link"
-          >
-            GitHub
-          </a>
-        </div>
+    <footer className="footer">
+      <div className="container footer-inner">
+        <span>{APP_NAME}{health && <span className="service" data-state={health}>
+          {health === 'healthy' ? 'System ready' : 'Limited availability'}
+        </span>}</span>
+        <nav aria-label="Footer">
+          <Link href={DEMO_PATH}>Demo</Link>
+          <Link href="/methodology">Methodology</Link>
+          <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={14}/></a>
+        </nav>
       </div>
     </footer>
   );

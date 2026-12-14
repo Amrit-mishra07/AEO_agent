@@ -46,7 +46,8 @@ export function normalizeKeywords(keywords) {
   if (!keywords) return [];
   if (Array.isArray(keywords)) return keywords.map((k) => String(k).trim()).filter(Boolean);
   if (typeof keywords === 'string') {
-    return keywords.split(',').map((k) => k.trim()).filter(Boolean);
+    const parsed = keywords.startsWith('[') ? safeJsonParse(keywords, null) : null;
+    return normalizeKeywords(Array.isArray(parsed) ? parsed : keywords.split(','));
   }
   return [];
 }
@@ -177,14 +178,14 @@ export function toAuditViewModel(rawAudit, history = []) {
 
   // 4. Content Scores normalization (Q6: Handle LLM scoring failures)
   const rawContentScores = rawAudit.content_scores || [];
-  const isContentScored = rawContentScores.length > 0;
+  const isContentScored = rawAudit.content_score != null && rawContentScores.some(row => row.overall_page_score != null);
   const contentScore = isContentScored ? formatScore(rawAudit.content_score) : null;
 
   const contentScores = rawContentScores.map((row) => {
     const feedbackObj = safeJsonParse(row.feedback, {});
     const improvementsArr = safeJsonParse(row.suggested_improvements, []);
     const overallPage = formatScore(row.overall_page_score);
-    const isPageFailed = overallPage === 0 && Object.keys(feedbackObj).length === 0 && improvementsArr.length === 0;
+    const isPageFailed = row.overall_page_score == null;
 
     return {
       id: row.id,
@@ -205,23 +206,11 @@ export function toAuditViewModel(rawAudit, history = []) {
   });
 
   // 5. Citations normalization (Q7: Ungrounded fallback badge & counting)
-  let groundedCount = 0;
-  let mentionCount = 0;
-  let notCitedCount = 0;
-  let groundedEligibleCount = 0;
-
   const citations = (rawAudit.citations || []).map((row, idx) => {
     const isUngrounded = (row.ai_engine || '').includes('Ungrounded Fallback');
     const competitors = normalizeCompetitors(row.competitors);
     const citationType = (row.citation_type || 'not_cited').toLowerCase();
     const sentiment = (row.sentiment || 'neutral').toLowerCase();
-
-    if (!isUngrounded) {
-      groundedEligibleCount++;
-      if (citationType === 'grounded_citation') groundedCount++;
-      else if (citationType === 'brand_mention') mentionCount++;
-      else notCitedCount++;
-    }
 
     return {
       id: row.id || `citation-${idx}`,
@@ -281,13 +270,7 @@ export function toAuditViewModel(rawAudit, history = []) {
       warningIssues: seoIssues.filter((i) => i.severity === 'warning').length,
       infoIssues: seoIssues.filter((i) => i.severity === 'info').length,
     },
-    citationsSummary: {
-      total: citations.length,
-      groundedEligibleCount,
-      groundedCount,
-      mentionCount,
-      notCitedCount,
-    },
+    citationsSummary: summarizeCitations(citations),
     pages,
     spaPages,
     contentRewrites,
@@ -297,5 +280,22 @@ export function toAuditViewModel(rawAudit, history = []) {
     isContentScored,
     contentScores,
     citations,
+  };
+}
+
+export function isSearchResponse(item) {
+  return !item.isUngrounded && item.citationType !== 'failed' && item.status !== 'failed';
+}
+
+export function summarizeCitations(citations = []) {
+  const searches = citations.filter(isSearchResponse);
+  const groundedCount = searches.filter(c => c.citationType === 'grounded_citation' || c.status === 'cited').length;
+  const mentionCount = searches.filter(c => c.citationType === 'brand_mention' || c.status === 'mentioned').length;
+  return {
+    total: citations.length,
+    groundedEligibleCount: searches.length,
+    groundedCount,
+    mentionCount,
+    notCitedCount: searches.length - groundedCount - mentionCount,
   };
 }

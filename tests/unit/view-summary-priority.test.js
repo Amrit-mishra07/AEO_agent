@@ -1,8 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import { extractPriorityFixes } from '@/view/priority';
 import { generateExecutiveSummary, generatePlainTextSummary } from '@/view/summary';
+import { SAMPLE_AUDIT_SCENARIOS } from '@/view/fixtures/sample-audit';
+import { toAuditViewModel } from '@/view/audit-view-model';
+
+describe('Demo reports', () => {
+  it.each(Object.entries(SAMPLE_AUDIT_SCENARIOS))('shows the queries and evidence for %s', (_, sample) => {
+    const report = toAuditViewModel(sample);
+    expect(report.keywords).toEqual(report.citations.map(item => item.query));
+    expect(report.citationsSummary.groundedEligibleCount).toBeGreaterThan(0);
+    expect(report.scores.visibility).toBe(sample.id === 'demo-acme-dev' ? 100 : 63);
+  });
+});
 
 describe('Priority Fixes Ranker', () => {
+  it('only suggests rewrites for pages that could be scored', () => {
+    const fixes = extractPriorityFixes({
+      contentScores: [
+        { pageUrl: 'https://example.com/failed', isPageFailed: true, overallPageScore: 0 },
+        { pageUrl: 'https://example.com/weak', overallPageScore: 30 },
+      ],
+    });
+    expect(fixes.map(fix => fix.pageUrl)).toEqual(['https://example.com/weak']);
+  });
+
   it('returns empty array when audit is null', () => {
     expect(extractPriorityFixes(null)).toEqual([]);
   });
@@ -105,6 +126,6 @@ describe('Executive Summary Generator', () => {
     expect(text).toContain('Top Action Items:');
     expect(text).toContain('Missing title tag');
     expect(text).toContain('Full Report: https://aeo.local/audit/123');
-    expect(text).toContain('Probed with Gemini 2.5');
+    expect(text).toContain('successful Gemini searches only');
   });
 });

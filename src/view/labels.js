@@ -32,6 +32,7 @@ export const CITATION_STATUS_LABELS = {
   grounded_citation: 'Cited with a source link',
   brand_mention: 'Mentioned, no link',
   not_cited: 'Not mentioned',
+  failed: 'Unavailable',
 };
 
 export const SEVERITY_LABELS = {

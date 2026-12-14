@@ -60,7 +60,7 @@ const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 /**
  * Scores the extractability of a list of pages.
  * @param {Array<{url: string, textContent: string}>} pages
- * @returns {Promise<{ overallScore: number, pageScores: Array }>}
+ * @returns {Promise<{ overallScore: number|null, pageScores: Array }>}
  */
 export async function scoreContentExtractability(pages, options = {}) {
   const pageScores = [];
@@ -95,9 +95,12 @@ export async function scoreContentExtractability(pages, options = {}) {
         ].map(s => (typeof s === 'number' && !isNaN(s) ? Math.max(0, Math.min(100, Math.round(s))) : null));
 
         const validDims = dimensions.filter(s => s !== null);
+        if (!validDims.length && !Number.isFinite(result.overallPageScore)) {
+          throw new Error('No content scores returned');
+        }
         const computedOverall = validDims.length > 0
           ? Math.round(validDims.reduce((a, b) => a + b, 0) / validDims.length)
-          : (typeof result.overallPageScore === 'number' ? Math.round(result.overallPageScore) : 50);
+          : Math.round(result.overallPageScore);
 
         const scoredItem = {
           url: page.url,
@@ -121,7 +124,7 @@ export async function scoreContentExtractability(pages, options = {}) {
         const failedItem = {
           url: page.url,
           error: error.message,
-          overallPageScore: 0,
+          overallPageScore: null,
           scores: {},
           feedback: {},
           suggestedImprovements: []
@@ -151,7 +154,7 @@ export async function scoreContentExtractability(pages, options = {}) {
   const successfulScores = pageScores.filter(p => !p.error && typeof p.overallPageScore === 'number');
   const overallScore = successfulScores.length > 0 
     ? Math.round(successfulScores.reduce((sum, p) => sum + p.overallPageScore, 0) / successfulScores.length)
-    : 0;
+    : null;
 
   return { overallScore, pageScores };
 }

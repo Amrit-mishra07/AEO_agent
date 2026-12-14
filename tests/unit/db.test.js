@@ -12,7 +12,9 @@ import {
   addSchemaGaps, 
   addCitations,
   addContentScores, 
-  addFixes 
+  addFixes,
+  findRecentCompletedAudit,
+  listAudits
 } from '@/lib/db';
 
 describe('SQLite Database Operations (In-Memory)', () => {
@@ -207,5 +209,49 @@ describe('SQLite Database Operations (In-Memory)', () => {
     const retrieved = getAudit(audit.id);
     expect(retrieved.status).toBe('failed');
     expect(retrieved.error_message).toBe('Crawl timed out: host unreachable');
+  });
+
+  describe('Seven-day audit cache', () => {
+    function complete(url, keywords = []) {
+      const audit = createAudit(url, keywords);
+      addPages(audit.id, [{ url }]);
+      updateAudit(audit.id, { status: 'completed', completed_at: new Date().toISOString() });
+      return audit.id;
+    }
+
+    it('matches exact addresses and query sets even after 51 other runs', () => {
+      const url = 'https://alpha.vercel.app/docs';
+      const id = complete(url, ['plans', 'cost, per team']);
+      updateAudit(id, { completed_at: new Date(Date.now() - 60000).toISOString() });
+      for (let i = 0; i < 51; i++) complete('https://other.example/' + i);
+      const queries = ['Cost, per team', 'plans'];
+      expect(findRecentCompletedAudit('https://ALPHA.vercel.app:443/docs#top', 7, queries)?.id).toBe(id);
+      expect(findRecentCompletedAudit(url)).toBeNull();
+      expect(findRecentCompletedAudit(url, 7, ['plans', 'cost', 'per team'])).toBeNull();
+      for (const other of ['https://bravo.vercel.app/docs', url + '/pricing', url + '?page=2', 'http://alpha.vercel.app/docs']) {
+        expect(findRecentCompletedAudit(other, 7, queries)).toBeNull();
+      }
+    });
+
+    it('accepts the seven-day boundary and rejects older or unsuccessful reports', () => {
+      const url = 'https://example.com';
+      const id = complete(url);
+      for (const [age, hit] of [[604799, true], [604800, true], [604801, false]]) {
+        memDb.prepare("UPDATE audits SET completed_at = datetime('now', ?) WHERE id = ?").run('-' + age + ' seconds', id);
+        expect(Boolean(findRecentCompletedAudit(url))).toBe(hit);
+      }
+      for (const status of ['failed', 'running']) {
+        updateAudit(id, { status, completed_at: new Date().toISOString() });
+        expect(findRecentCompletedAudit(url)).toBeNull();
+      }
+    });
+
+    it('keeps legacy empty reports out of cache and marks them failed in history', () => {
+      const url = 'https://empty.example';
+      const { id } = createAudit(url, []);
+      updateAudit(id, { status: 'completed', overall_score: 100 });
+      expect(findRecentCompletedAudit(url)).toBeNull();
+      expect(listAudits()[0]).toMatchObject({ status: 'failed', overall_score: null });
+    });
   });
 });

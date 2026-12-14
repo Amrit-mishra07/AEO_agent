@@ -1,137 +1,59 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { APP_NAME, REPO_URL } from '@/config/site';
+import { usePathname } from 'next/navigation';
+import { Menu, X, CirclePlay, ArrowUpRight } from 'lucide-react';
 import ThemeToggle from './ui/ThemeToggle';
-import { Star, Menu, X } from 'lucide-react';
+import { APP_NAME, DEMO_ONLY, REPO_URL } from '@/config/site';
+
+const links = DEMO_ONLY
+  ? [['/', 'Demo report'], ['/methodology', 'Methodology']]
+  : [['/', 'New audit'], ['/history', 'History'], ['/methodology', 'Methodology']];
 
 export default function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [healthStatus, setHealthStatus] = useState(null);
+  const [open, setOpen] = useState(false);
+  const path = usePathname().replace(/\/$/, '') || '/';
+  const active = DEMO_ONLY && path === '/tools' ? '/' : path;
+  const menu = useRef(null);
+  const toggle = useRef(null);
 
   useEffect(() => {
-    let isMounted = true;
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (isMounted && data) {
-          setHealthStatus(data.status);
-        }
-      })
-      .catch(() => {
-        // Silently fallback if healthcheck fails
-        if (isMounted) setHealthStatus('offline');
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    if (open) menu.current?.querySelector('a')?.focus({ preventScroll: true });
+  }, [open]);
+
+  function handleEscape(event) {
+    if (event.key === 'Escape' && open) {
+      setOpen(false);
+      toggle.current?.focus();
+    }
+  }
 
   return (
-    <header className="header">
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
-
+    <header className="header" onKeyDown={handleEscape}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <a href="#main-content" className="skip-link">Skip to content</a>
       <div className="header-inner">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Link href="/" className="header-logo">
-            <span>{APP_NAME}</span>
-          </Link>
-
-          {healthStatus === 'healthy' && (
-            <span
-              className="badge"
-              style={{
-                fontSize: '0.6875rem',
-                padding: '0.15rem 0.45rem',
-                color: 'var(--good)',
-                backgroundColor: 'var(--good-bg)',
-                borderColor: 'var(--good-border)',
-              }}
-              title="Gemini AI & Database operational"
-            >
-              <span className="live-status-dot" style={{ backgroundColor: 'var(--good)' }} />
-              Ready
-            </span>
-          )}
-        </div>
-
-        {/* Desktop Navigation */}
-        <nav className="header-nav" aria-label="Main Navigation">
-          <Link href="/demo" className="header-nav-link">
-            Demo
-          </Link>
-          <Link href="/methodology" className="header-nav-link">
-            Methodology
-          </Link>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="header-nav-link"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-          >
-            <Star size={14} aria-hidden="true" />
-            <span>GitHub</span>
-          </a>
-
-          <ThemeToggle />
-
-          {/* Mobile menu trigger */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="btn btn-ghost btn-sm btn-icon"
-            style={{ display: 'none' }}
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
-          </button>
+        <Link href="/" className="brand" onClick={() => setOpen(false)}>
+          <span className="logomark" />{APP_NAME}
+        </Link>
+        <nav ref={menu} className="main-nav" id="navigation" data-open={open} aria-label="Main">
+          {links.map(([url, label]) => (
+            <Link key={url} href={url} aria-current={active === url ? 'page' : undefined} onClick={() => setOpen(false)}>{label}</Link>
+          ))}
+          <a className="mobile-only" href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={15}/></a>
         </nav>
-      </div>
-
-      {/* Mobile dropdown if opened */}
-      {mobileMenuOpen && (
-        <div
-          style={{
-            borderTop: '1px solid var(--border)',
-            background: 'var(--bg)',
-            padding: '1rem 1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.75rem',
-          }}
-        >
-          <Link
-            href="/demo"
-            className="header-nav-link"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            Demo
-          </Link>
-          <Link
-            href="/methodology"
-            className="header-nav-link"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            Methodology
-          </Link>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="header-nav-link"
-            onClick={() => setMobileMenuOpen(false)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <Star size={14} />
-            <span>GitHub</span>
-          </a>
+        <div className="utilities">
+          <ThemeToggle />
+          {DEMO_ONLY ? (
+            <a className="demo-link" href={REPO_URL}>GitHub <ArrowUpRight size={16}/></a>
+          ) : <Link href="/demo" className="demo-link" onClick={() => setOpen(false)} aria-current={path === '/demo' ? 'page' : undefined}>
+            <CirclePlay size={17}/><span><span className="demo-verb">View </span>demo</span>
+          </Link>}
+          <button ref={toggle} className="mobile-only icon-btn" aria-label="Toggle navigation" aria-controls="navigation"
+            aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
         </div>
-      )}
+      </div>
     </header>
   );
 }

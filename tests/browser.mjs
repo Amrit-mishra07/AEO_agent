@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import Database from 'better-sqlite3';
+import { chromium } from 'playwright-core';
+
+// Run the standalone build with its own empty database and a dummy key.
+const root = mkdtempSync(join(tmpdir(), 'aeo-browser-'));
+const base = 'http://127.0.0.1:3197';
+const key = 'browser-test-only';
+let server, browser, db;
+try {
+  cpSync('.next/standalone', root, { recursive: true, filter: file => !file.endsWith('/data') });
+  cpSync('.next/static', join(root, '.next/static'), { recursive: true });
+  cpSync('public', join(root, 'public'), { recursive: true });
+  server = spawn(process.execPath, ['server.js'], {
+    cwd: root, stdio: 'inherit',
+    env: { ...process.env, HOSTNAME: '127.0.0.1', PORT: '3197', GEMINI_API_KEY: key, AEO_API_KEY: key },
+  });
+  for (let i = 0; i < 100 && server.exitCode === null; i++) {
+    if (await fetch(base + '/api/health').catch(() => null)) break;
+    await delay(100);
+  }
+
+  db = new Database(join(root, 'data/audits.db'), { fileMustExist: true });
+  db.prepare("INSERT INTO audits (id,url,status,current_stage) VALUES ('sample','https://sample.test','running','content')").run();
+  for (const path of ['/', '/history', '/audit/sample', '/api/audit?id=sample']) {
+    assert.equal((await fetch(base + path)).status, 401, path);
+  }
+  assert.equal((await fetch(base + '/demo')).status, 200);
+
+  browser = await chromium.launch(process.env.CHROME_PATH
+    ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
+  const page = await browser.newPage({
+    httpCredentials: { username: 'aeo', password: key }, reducedMotion: 'reduce',
+  });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(base, { waitUntil: 'networkidle' });
+  const input = page.getByRole('textbox', { name: 'Website URL' });
+  await input.fill('sample.test');
+  const poll = page.waitForResponse(r => r.url().endsWith('/api/audit?id=sample') && r.status() === 200);
+  await page.route('**/api/audit', route => {
+    assert.equal(route.request().postDataJSON().url, 'https://sample.test');
+    return route.fulfill({ status: 201, json: { id: 'sample', status: 'running' } });
+  });
+  await page.getByRole('button', { name: 'Run audit' }).click();
+  await page.getByText('Step 4 of 6').waitFor();
+  await poll;
+  db.prepare("UPDATE audits SET status='failed', current_stage='failed' WHERE id='sample'").run();
+  await page.getByRole('link', { name: 'Review and retry' }).click();
+  await input.waitFor();
+  assert.equal(await input.inputValue(), 'https://sample.test');
+  await page.getByRole('button', { name: 'Run fresh' }).click();
+  assert(await page.getByRole('checkbox').isChecked());
+  await page.getByRole('link', { name: 'View demo' }).first().click();
+  await page.getByRole('navigation', { name: 'Report sections' }).getByText('Rewrites').click();
+  await page.locator('#rewrites summary').click();
+  await page.getByText(/Start with the formula/).waitFor();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.getByRole('button', { name: 'Toggle navigation' }).click();
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await page.getByRole('searchbox').fill('sample.test');
+  await page.locator('a.audit-row').waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  console.log('Passed private access, submission, polling, retry, demo, and mobile history.');
+} finally {
+  db?.close();
+  await browser?.close();
+  if (server?.exitCode === null) {
+    server.kill();
+    await once(server, 'exit');
+  }
+  rmSync(root, { recursive: true, force: true });
+}

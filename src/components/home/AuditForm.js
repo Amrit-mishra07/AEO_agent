@@ -1,420 +1,180 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import { useState, useRef, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowRight, CircleAlert, Globe, KeyRound, Plus, SlidersHorizontal, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import { Globe, Plus, X, ArrowRight, AlertCircle } from 'lucide-react';
+import SiteIcon from '@/components/SiteIcon';
+import { useToast } from '@/components/Toast';
+import { normalizeKeywords } from '@/view/audit-view-model';
 
-const SUGGESTED_QUESTIONS = [
-  'best payment API for startups',
-  'how to deploy next.js with turbopack',
-  'postgres database as a service',
-  'issue tracking tool for modern engineering teams',
+const examples = [
+  ['stripe.com', 'best payment API for startups'],
+  ['vercel.com', 'Next.js hosting platforms'],
+  ['linear.app', 'issue tracking for software teams'],
+  ['supabase.com', 'open source Firebase alternatives'],
 ];
+const MAX = 5;
+const storageKey = 'aeo_gemini_api_key';
 
-const PRESETS = [
-  { label: 'stripe.com', url: 'https://stripe.com', queries: ['best payment API for startups'] },
-  { label: 'vercel.com', url: 'https://vercel.com', queries: ['next.js hosting platform'] },
-  { label: 'supabase.com', url: 'https://supabase.com', queries: ['open source firebase alternative'] },
-  { label: 'linear.app', url: 'https://linear.app', queries: ['issue tracking for software teams'] },
-];
-
-const MAX_KEYWORDS = 5;
+function subscribe(callback) {
+  window.addEventListener('storage', callback);
+  return () => window.removeEventListener('storage', callback);
+}
+function readKey() {
+  try { return localStorage.getItem(storageKey) || ''; } catch { return ''; }
+}
+function parseQueries(value) {
+  return value.split(/[,\n]+/).map(s => s.trim()).filter(Boolean);
+}
 
 export default function AuditForm() {
+  const params = useSearchParams();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialUrl = searchParams?.get('url') || searchParams?.get('retry_url') || '';
-  const initialQuestions = searchParams?.get('questions') || searchParams?.get('retry_questions') || '';
-
-  const [url, setUrl] = useState(initialUrl);
-  const [keywords, setKeywords] = useState(() => 
-    initialQuestions ? initialQuestions.split(',').map(s => s.trim()).filter(Boolean) : []
-  );
-  const [tagInput, setTagInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const toast = useToast();
+  const [url, setUrl] = useState(params.get('url') || params.get('retry_url') || '');
+  const [keywords, setKeywords] = useState(() => normalizeKeywords(params.get('questions') || params.get('retry_questions') || '').slice(0, MAX));
+  const [draft, setDraft] = useState('');
+  const [panel, setPanel] = useState(keywords.length ? 'queries' : '');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const errorRef = useRef(null);
+  const [fresh, setFresh] = useState(params.get('refresh') === '1');
+  const savedKey = useSyncExternalStore(subscribe, readKey, () => '');
+  const [keyOverride, setKeyOverride] = useState(null);
+  const key = keyOverride ?? savedKey;
+  const urlField = useRef(null);
+  const queryField = useRef(null);
 
-  const addTag = (rawText) => {
-    const trimmed = rawText.trim().replace(/^,+|,+$/g, '');
-    if (!trimmed) return;
-    if (keywords.length >= MAX_KEYWORDS) return;
-    if (!keywords.includes(trimmed)) {
-      setKeywords((prev) => [...prev, trimmed]);
+  function toggle(name) {
+    setPanel(panel === name ? '' : name);
+    if (name === 'queries' && panel !== name) requestAnimationFrame(() => queryField.current?.focus());
+  }
+
+  function collectQueries(value) {
+    return [...new Set([...keywords, ...parseQueries(value)])].slice(0, MAX);
+  }
+
+  function addQueries(value) {
+    setKeywords(collectQueries(value));
+    setDraft('');
+  }
+
+  function changeKey(next) {
+    setKeyOverride(next);
+    if (savedKey) {
+      try { localStorage.removeItem(storageKey); } catch { toast.error('Could not clear the saved key in this browser.'); }
     }
-    setTagInput('');
-    setError('');
-  };
+  }
 
-  const handleTagKeyDown = (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      addTag(tagInput);
-    } else if (e.key === 'Backspace' && !tagInput && keywords.length > 0) {
-      e.preventDefault();
-      setKeywords((prev) => prev.slice(0, -1));
-    }
-  };
-
-  const handleTagPaste = (e) => {
-    e.preventDefault();
-    const pasteData = e.clipboardData.getData('text');
-    const items = pasteData.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
-    if (items.length > 0) {
-      setKeywords((prev) => {
-        const next = [...prev];
-        for (const item of items) {
-          if (next.length < MAX_KEYWORDS && !next.includes(item)) {
-            next.push(item);
-          }
-        }
-        return next;
-      });
-      setTagInput('');
-      setError('');
-    }
-  };
-
-  const removeTag = (indexToRemove) => {
-    setKeywords((prev) => prev.filter((_, idx) => idx !== indexToRemove));
-  };
-
-  const applyPreset = (preset) => {
-    setUrl(preset.url);
-    setKeywords(preset.queries);
-    setError('');
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-
-    // If there is text in the tag input, add it first
-    if (tagInput.trim() && keywords.length < 10) {
-      addTag(tagInput);
-    }
-
-    const trimmedUrl = url.trim();
-    if (!trimmedUrl) {
-      setError('Please enter a website URL.');
-      return;
-    }
-
-    // Preserve protocol if user typed http:// or https://; otherwise prepend https://
-    let targetUrl = trimmedUrl;
-    if (!/^https?:\/\//i.test(targetUrl)) {
-      targetUrl = `https://${targetUrl}`;
-    }
-
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (loading) return;
+    const address = url.trim();
+    const target = /^https?:\/\//i.test(address) ? address : 'https://' + address;
     try {
-      new URL(targetUrl);
+      const parsed = new URL(target);
+      if (!parsed.hostname.includes('.') || parsed.username || parsed.password || (/^[a-z]+:\/\//i.test(address) && target !== address)) throw new Error();
     } catch {
-      setError('Please enter a valid website address (e.g. yourcompany.com).');
+      setError('Enter a valid website address, like example.com.');
+      urlField.current.focus();
       return;
     }
 
-    setIsLoading(true);
-
+    setLoading(true);
+    setError('');
     try {
-      const res = await fetch('/api/audit', {
+      const response = await fetch('/api/audit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          url: targetUrl,
-          keywords,
-        }),
+        headers: { 'Content-Type': 'application/json', ...(key.trim() && { 'x-gemini-api-key': key.trim() }) },
+        body: JSON.stringify({ url: target, keywords: collectQueries(draft), forceRefresh: fresh }),
       });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || 'Audit failed to start.');
-        setIsLoading(false);
-        if (errorRef.current) errorRef.current.focus();
-        return;
-      }
-
-      router.push(`/audit/${data.id}`);
+      const data = await response.json();
+      if (!response.ok || !data.id) throw new Error(data.error || 'Could not start the audit. Try again.');
+      if (data.isCached) toast.info('Opened a recent report. Choose “Run fresh” in Options to check again.', 6000);
+      router.push('/audit/' + data.id);
     } catch (err) {
-      setError(err.message || 'Network error communicating with the server. Please check your connection.');
-      setIsLoading(false);
-      if (errorRef.current) errorRef.current.focus();
+      setError(err instanceof SyntaxError ? 'The server did not respond. Please try again.' : err.message);
+      setLoading(false);
     }
-  };
+  }
 
+  const count = collectQueries(draft).length;
   return (
-    <form
-      onSubmit={handleSubmit}
-      style={{
-        background: 'var(--bg)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-md)',
-        padding: '1.5rem',
-        maxWidth: '680px',
-      }}
-    >
-      {/* Field 1: Website URL */}
-      <div style={{ marginBottom: '1.25rem' }}>
-        <label
-          htmlFor="audit-url-input"
-          style={{
-            display: 'block',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            marginBottom: '0.35rem',
-            color: 'var(--text)',
-          }}
-        >
-          Website address
-        </label>
-
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <span
-            style={{
-              position: 'absolute',
-              left: '0.75rem',
-              color: 'var(--text-3)',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-            aria-hidden="true"
-          >
-            <Globe size={16} />
-          </span>
-
-          <input
-            id="audit-url-input"
-            type="text"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              if (error) setError('');
-            }}
-            placeholder="yourcompany.com"
-            disabled={isLoading}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck="false"
-            style={{
-              width: '100%',
-              padding: '0.65rem 0.85rem 0.65rem 2.25rem',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-strong)',
-              background: 'var(--bg-input)',
-              color: 'var(--text)',
-              fontSize: '0.9375rem',
-              fontFamily: 'var(--font-mono)',
-              outline: 'none',
-            }}
-            aria-describedby="url-helper-text"
-          />
+    <div className="audit-entry">
+      <form onSubmit={handleSubmit} className="composer">
+        <div className="url-field">
+          <Globe size={23} strokeWidth={1.7}/>
+          <input aria-label="Website URL" inputMode="url" value={url} ref={urlField}
+            placeholder="Enter your website URL" disabled={loading} aria-describedby={url ? 'history-notice' : undefined}
+            onChange={e => { setUrl(e.target.value); setError(''); }}
+            autoCapitalize="none" autoCorrect="off" spellCheck="false" />
+          {url && <button type="button" aria-label="Clear website" className="icon-btn" disabled={loading}
+            onClick={() => { setUrl(''); setError(''); urlField.current.focus(); }}><X size={18}/></button>}
         </div>
-
-        <p
-          id="url-helper-text"
-          className="text-muted text-xs"
-          style={{ marginTop: '0.35rem' }}
-        >
-          We crawl up to 10 pages and respect robots.txt.
-        </p>
-      </div>
-
-      {/* Field 2: Questions customers ask AI (Optional) */}
-      <div style={{ marginBottom: '1.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
-          <label
-            htmlFor="query-tag-input"
-            style={{
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              color: 'var(--text)',
-            }}
-          >
-            Questions customers ask AI <span style={{ fontWeight: 400, color: 'var(--text-3)' }}>(optional)</span>
-          </label>
-          <span className="tabular-nums text-muted text-xs" aria-live="polite">
-            {keywords.length} of {MAX_KEYWORDS}
-          </span>
-        </div>
-
-        {/* Tag Container */}
-        <div
-          style={{
-            border: '1px solid var(--border-strong)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '0.4rem 0.5rem',
-            background: 'var(--bg-input)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '0.35rem',
-            minHeight: '42px',
-            alignItems: 'center',
-          }}
-        >
-          {keywords.map((query, index) => (
-            <span
-              key={index}
-              className="badge"
-              style={{
-                fontSize: '0.8125rem',
-                padding: '0.2rem 0.5rem',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                background: 'var(--accent-subtle)',
-                color: 'var(--accent)',
-                borderColor: 'var(--border)',
-              }}
-            >
-              <span>{query}</span>
-              <button
-                type="button"
-                onClick={() => removeTag(index)}
-                disabled={isLoading}
-                aria-label={`Remove query "${query}"`}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'inherit',
-                  cursor: 'pointer',
-                  padding: 0,
-                  display: 'inline-flex',
+        {url && <p className="history-notice" id="history-notice">Reports appear in shared history. Use public URLs and queries only.</p>}
+        {panel === 'queries' && (
+          <div className="composer-panel" id="queries">
+            <label htmlFor="questions">What might customers ask Gemini? <span>{count} / {MAX}</span></label>
+            <div className="tag-box">
+              {keywords.map(q => <button key={q} type="button" aria-label={`Remove ${q}`}
+                onClick={() => setKeywords(keywords.filter(v => v !== q))}>{q}<X size={14}/></button>)}
+              {keywords.length < MAX && <input id="questions" value={draft} ref={queryField}
+                placeholder="e.g. Best payment tools for startups"
+                onChange={e => setDraft(e.target.value)}
+                onPaste={e => {
+                  const pasted = e.clipboardData.getData('text');
+                  if (/[,\n]/.test(pasted)) { e.preventDefault(); addQueries(pasted); }
                 }}
-              >
-                <X size={12} aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-
-          <input
-            id="query-tag-input"
-            type="text"
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={handleTagKeyDown}
-            onPaste={handleTagPaste}
-            onBlur={() => {
-              if (tagInput.trim()) addTag(tagInput);
-            }}
-            placeholder={
-              keywords.length === 0
-                ? 'e.g. best payment API for startups (press Enter)'
-                : keywords.length < MAX_KEYWORDS
-                ? 'Add another question...'
-                : `Maximum ${MAX_KEYWORDS} questions reached`
-            }
-            disabled={isLoading || keywords.length >= MAX_KEYWORDS}
-            style={{
-              flex: 1,
-              minWidth: '200px',
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
-              color: 'var(--text)',
-              fontSize: '0.875rem',
-              padding: '0.25rem',
-            }}
-            aria-describedby="query-helper-text"
-          />
-        </div>
-
-        <p id="query-helper-text" className="text-muted text-xs" style={{ marginTop: '0.35rem' }}>
-          Add up to {MAX_KEYWORDS} target queries. Each query runs a live, grounded search probe against Google to observe real-world AI citations.
-        </p>
-
-        {/* Suggested Queries */}
-        {keywords.length < MAX_KEYWORDS && (
-          <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <span className="text-muted text-xs">Suggestions:</span>
-            {SUGGESTED_QUESTIONS.filter((q) => !keywords.includes(q)).slice(0, 2).map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => addTag(q)}
-                disabled={isLoading}
-                style={{
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-xs)',
-                  padding: '0.15rem 0.45rem',
-                  fontSize: '0.75rem',
-                  color: 'var(--text-2)',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.25rem',
-                }}
-              >
-                <Plus size={11} aria-hidden="true" />
-                <span>{q}</span>
-              </button>
-            ))}
+                onKeyDown={e => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (['Enter', ','].includes(e.key)) { e.preventDefault(); addQueries(draft); }
+                  if (e.key === 'Backspace' && !draft) setKeywords(keywords.slice(0, -1));
+                }}/>}
+            </div>
+            <p>Press Enter after each query. Gemini checks whether it cites your site for each one.</p>
           </div>
         )}
-      </div>
-
-      {/* Inline Server Error Banner */}
-      {error && (
-        <div
-          ref={errorRef}
-          role="alert"
-          tabIndex={-1}
-          style={{
-            padding: '0.65rem 0.85rem',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--bad-bg)',
-            border: '1px solid var(--bad-border)',
-            color: 'var(--bad)',
-            fontSize: '0.8125rem',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: '0.5rem',
-            marginBottom: '1.25rem',
-          }}
-        >
-          <AlertCircle size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
-          <div>{error}</div>
+        {panel === 'options' && (
+          <div className="composer-panel" id="options">
+            <label className="refresh-option">
+              <input type="checkbox" checked={fresh} onChange={e => setFresh(e.target.checked)}/>
+              Run fresh <span>Skip the 7-day cache</span>
+            </label>
+            <label htmlFor="gemini"><KeyRound size={16}/> Gemini API key <span>Optional</span></label>
+            <div className="tag-box">
+              <input id="gemini" type="password" autoComplete="off" value={key}
+                onChange={e => changeKey(e.target.value)} placeholder="Use your own key"/>
+              {key && <button type="button" onClick={() => changeKey('')}>Clear key <X size={14}/></button>}
+            </div>
+            <p>{key && savedKey && 'A previously saved key is in use. Clear it to remove it from this browser. '}
+              Your key goes to this server to run the audit. New keys stay in this form until you leave.{' '}
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a key</a>
+            </p>
+          </div>
+        )}
+        {error && <p className="form-error" role="alert"><CircleAlert size={17}/>{error}</p>}
+        <div className="composer-actions">
+          <button type="button" className="option-btn" onClick={() => toggle('queries')} aria-expanded={panel === 'queries'}>
+            <Plus size={18}/> {count ? `${count} ${count === 1 ? 'query' : 'queries'}` : 'Add queries'}
+          </button>
+          <button type="button" className="option-btn" onClick={() => toggle('options')} aria-expanded={panel === 'options'}>
+            <SlidersHorizontal size={16}/>{key.trim() ? 'Own key' : fresh ? 'Run fresh' : 'Options'}
+          </button>
+          <Button type="submit" isLoading={loading} variant="primary" icon={<ArrowRight size={18}/>} iconPosition="right">
+            {loading ? 'Starting' : 'Run audit'}
+          </Button>
         </div>
-      )}
-
-      {/* Primary Action Button */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <Button
-          type="submit"
-          variant="primary"
-          isLoading={isLoading}
-          icon={<ArrowRight size={15} />}
-          iconPosition="right"
-          disabled={isLoading}
-        >
-          {isLoading ? 'Starting audit...' : 'Run audit'}
-        </Button>
-
-        {/* Small "Try an example" row */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-          <span className="text-muted text-xs">Try an example:</span>
-          {PRESETS.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              onClick={() => applyPreset(p)}
-              disabled={isLoading}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '0.1rem 0.35rem',
-                fontSize: '0.75rem',
-                color: 'var(--accent)',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-mono)',
-              }}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+      </form>
+      <div className="examples">
+        <span>Try</span>
+        {examples.map(([host, question]) => <button key={host} disabled={loading} onClick={() => {
+          setUrl('https://' + host);
+          setKeywords([question]);
+          setDraft('');
+          setError('');
+          setPanel('queries');
+        }}><SiteIcon host={host}/>{host}</button>)}
       </div>
-    </form>
+    </div>
   );
 }

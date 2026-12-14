@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import Database from 'better-sqlite3';
 import { NextRequest } from 'next/server';
-import { setDB, createAudit } from '@/lib/db';
+import { setDB, createAudit, updateAudit, addPages, getAudit } from '@/lib/db';
 import { GET as getHealth } from '@/app/api/health/route';
 import { GET as getAuditRoute, POST as postAuditRoute } from '@/app/api/audit/route';
 import * as crawler from '@/lib/crawler';
@@ -16,6 +16,7 @@ describe('Layer 4: API & Security Controls (E2E Contracts)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   describe('GET /api/health', () => {
@@ -263,9 +264,62 @@ describe('Layer 4: API & Security Controls (E2E Contracts)', () => {
       expect(res3.status).toBe(429);
       expect(data3.error).toContain('Server capacity reached');
 
+      const personal = await postAuditRoute(new NextRequest('http://localhost:3000/api/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-gemini-api-key': 'personal-key' },
+        body: JSON.stringify({ url: 'https://example-concurrent-4.com' })
+      }));
+      expect(personal.status).toBe(429);
+      expect(crawler.crawlSite).toHaveBeenCalledTimes(2);
+
       // Release background audits
       releaseAudit1([]);
       releaseAudit2([]);
+    });
+
+    function post(body, headers = {}) {
+      return postAuditRoute(new NextRequest('http://localhost:3000/api/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.70', ...headers },
+        body: JSON.stringify(body)
+      }));
+    }
+
+    it('validates the body before crawling', async () => {
+      const validate = vi.spyOn(crawler, 'validateSafeUrl');
+      const invalid = [null, [], { url: 7 }, { keywords: [null] }, { keywords: ['   '] },
+        { keywords: 'plans' }, { keywords: Array(6).fill('q') }, { forceRefresh: 'false' }, { apiKey: 42 }];
+      for (const [i, fields] of invalid.entries()) {
+        const body = fields === null || Array.isArray(fields) ? fields : { url: 'https://example.com', ...fields };
+        expect((await post(body, { 'x-forwarded-for': '192.0.2.' + (40 + i) })).status).toBe(400);
+      }
+      const malformed = new NextRequest('http://localhost:3000/api/audit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+      });
+      expect((await postAuditRoute(malformed)).status).toBe(400);
+      expect(validate).not.toHaveBeenCalled();
+    });
+
+    it('uses browser credentials for submission and polling, and never caches an empty crawl', async () => {
+      vi.stubEnv('AEO_API_KEY', 'private');
+      const auth = { authorization: 'Basic ' + Buffer.from('aeo:private').toString('base64') };
+      vi.spyOn(crawler, 'validateSafeUrl').mockResolvedValue({ valid: true });
+      vi.spyOn(crawler, 'crawlSite').mockResolvedValue([]);
+      const url = 'https://example.com/docs';
+      const keywords = ['a', 'b', 'c', 'd', 'e'];
+      const existing = createAudit(url, keywords);
+      addPages(existing.id, [{ url }]);
+      updateAudit(existing.id, { status: 'completed', completed_at: new Date().toISOString() });
+      const cached = await post({ url, keywords }, auth);
+      expect(await cached.json()).toMatchObject({ isCached: true, id: existing.id });
+      const fresh = await post({ url, keywords, forceRefresh: true }, auth);
+      expect(fresh.status).toBe(201);
+      const { id } = await fresh.json();
+      expect(id).not.toBe(existing.id);
+      await vi.waitFor(() => expect(getAudit(id).status).toBe('failed'));
+      const req = new NextRequest('http://localhost:3000/api/audit?id=' + id, { headers: auth });
+      expect(await (await getAuditRoute(req)).json()).toMatchObject({ status: 'failed', pages: [] });
+      expect((await post({ url }, auth)).status).toBe(201);
     });
   });
 });
