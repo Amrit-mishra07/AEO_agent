@@ -12,4 +12,4 @@ export function proxy(request) {
   }
 }
 
-export const config = { matcher: ['/', '/history', '/audit/:path*'] };
+export const config = { matcher: ['/', '/history', '/compare', '/audit/:path*'] };

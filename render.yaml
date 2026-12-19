@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: aeo-agent
+    runtime: docker
+    plan: free
+    healthCheckPath: /demo
+    envVars:
+      - key: AEO_API_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false

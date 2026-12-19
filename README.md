@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://amrit-mishra07.github.io/AEO_agent/"><strong>Try the live demo</strong></a> ·
+  <a href="https://amrit-mishra07.github.io/AEO_agent/compare/">Compare 20 sites</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="https://amrit-mishra07.github.io/AEO_agent/methodology/">Scoring guide</a> ·
   <a href="#docker-hosting">Deploy</a> ·
@@ -82,6 +83,12 @@ npm run dev
 
 If the native SQLite dependency needs to compile, install Python 3, Make and a C++ compiler. The [local demo](http://localhost:3000/demo) works without a key.
 
+## Compare audits
+
+Open **Compare** to review two completed reports from the latest 20 runs. When available, the dashboard selects an earlier and later run of the same URL and questions. Swap the selection to reverse the comparison. A dash indicates missing data. Different sites or question sets can produce different scores even if the pages have not changed.
+
+The [public dashboard](https://amrit-mishra07.github.io/AEO_agent/compare/) compares **20 real homepages** from a [technical benchmark](docs/benchmark/README.md). It shows SEO scores, JSON-LD checks and page findings. The hosted demo contains no private audit history.
+
 ## How scoring works
 
 The crawler reads the initial HTML of up to ten pages, following links one level from the starting URL. Content that appears only after JavaScript runs may be missing.
@@ -113,6 +120,14 @@ Results depend on the questions, model and time of the audit. A score cannot pre
 Page content and queries go to Gemini. A personal Gemini key entered in the form passes through the server running the audit. SQLite stores URLs, questions and results in `data/audits.db`. Keep credentials and confidential information out of submitted URLs and questions.
 
 ## Docker hosting
+
+### Render
+
+[Deploy the full app on Render](https://render.com/deploy?repo=https://github.com/Amrit-mishra07/AEO_agent) using the [free Docker blueprint](render.yaml). Supply `GEMINI_API_KEY` as a secret during setup. Find the generated `AEO_API_KEY` in the service environment and sign in as `aeo`. Verify `/api/health` and start a test audit. The public `/demo` route serves as the startup health check.
+
+[Render Free](https://render.com/docs/free) can spin down and lose SQLite history. Export important reports before leaving the app. Google bills Gemini separately. Check [model and grounding availability](https://ai.google.dev/gemini-api/docs/pricing) before testing citations.
+
+### Local Docker
 
 From the repository root, set both keys in `.env.local`. This command binds the app to [localhost:3000](http://localhost:3000) and keeps the database in a named volume.
 

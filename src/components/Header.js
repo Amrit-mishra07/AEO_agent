@@ -8,8 +8,8 @@ import ThemeToggle from './ui/ThemeToggle';
 import { APP_NAME, DEMO_ONLY, REPO_URL } from '@/config/site';
 
 const links = DEMO_ONLY
-  ? [['/', 'Demo report'], ['/methodology', 'Methodology']]
-  : [['/', 'New audit'], ['/history', 'History'], ['/methodology', 'Methodology']];
+  ? [['/', 'Demo report'], ['/compare', 'Compare'], ['/methodology', 'Methodology']]
+  : [['/', 'New audit'], ['/history', 'History'], ['/compare', 'Compare'], ['/methodology', 'Methodology']];
 
 export default function Header() {
   const [open, setOpen] = useState(false);

@@ -37,6 +37,13 @@ try {
   await page.getByRole('button', { name: 'Without queries' }).click();
   await page.getByRole('link', { name: 'View a sample report' }).click();
   await page.getByRole('heading', { name: 'Northwind Analytics' }).waitFor();
+  await page.goto(base + 'compare/');
+  const picks = page.getByRole('combobox');
+  assert.equal(await picks.first().locator('option').count(), 20);
+  await picks.last().selectOption('3');
+  await page.getByRole('button', {name:'Swap reports'}).click();
+  assert.equal(await picks.first().inputValue(), '3');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   console.log('Verified both demo reports, theme, mobile width, scoring and asset paths.');
 } finally {

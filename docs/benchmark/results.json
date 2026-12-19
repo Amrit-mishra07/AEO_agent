@@ -1,0 +1,349 @@
+{
+  "results": [
+    {
+      "url": "https://react.dev/",
+      "checked": "2026-12-19T11:47:20.153Z",
+      "words": 1021,
+      "seo_score": 75,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Multiple H1s",
+        "Missing Image Alt Text"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article",
+        "Product"
+      ]
+    },
+    {
+      "url": "https://vuejs.org/",
+      "checked": "2026-12-19T11:47:21.384Z",
+      "words": 140,
+      "seo_score": 75,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Missing Canonical Tag",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "FAQPage"
+      ]
+    },
+    {
+      "url": "https://svelte.dev/",
+      "checked": "2026-12-19T11:47:23.379Z",
+      "words": 194,
+      "seo_score": 69,
+      "schema_score": 0,
+      "issues": [
+        "Meta Description Length",
+        "Multiple H1s",
+        "Missing Canonical Tag",
+        "Missing OpenGraph Tags",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://angular.dev/",
+      "checked": "2026-12-19T11:47:24.324Z",
+      "words": 214,
+      "seo_score": 81,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://astro.build/",
+      "checked": "2026-12-19T11:47:26.039Z",
+      "words": 592,
+      "seo_score": 81,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Missing Image Alt Text"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article",
+        "Product"
+      ]
+    },
+    {
+      "url": "https://vite.dev/",
+      "checked": "2026-12-19T11:47:26.859Z",
+      "words": 431,
+      "seo_score": 88,
+      "schema_score": 0,
+      "issues": [
+        "Meta Description Length",
+        "Missing Image Alt Text"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://vitest.dev/",
+      "checked": "2026-12-19T11:47:28.495Z",
+      "words": 178,
+      "seo_score": 81,
+      "schema_score": 0,
+      "issues": [
+        "Meta Description Length",
+        "Missing Canonical Tag",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://www.typescriptlang.org/",
+      "checked": "2026-12-19T11:47:30.985Z",
+      "words": 604,
+      "seo_score": 81,
+      "schema_score": 0,
+      "issues": [
+        "Meta Description Length",
+        "Missing Canonical Tag",
+        "Missing OpenGraph Tags"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article"
+      ]
+    },
+    {
+      "url": "https://nodejs.org/",
+      "checked": "2026-12-19T11:47:32.235Z",
+      "words": 296,
+      "seo_score": 94,
+      "schema_score": 0,
+      "issues": [
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://www.python.org/",
+      "checked": "2026-12-19T11:47:34.040Z",
+      "words": 357,
+      "seo_score": 75,
+      "schema_score": 25,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Multiple H1s",
+        "Missing Canonical Tag"
+      ],
+      "gaps": [
+        "Organization"
+      ]
+    },
+    {
+      "url": "https://www.rust-lang.org/",
+      "checked": "2026-12-19T11:47:38.101Z",
+      "words": 387,
+      "seo_score": 75,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Missing Canonical Tag",
+        "Missing OpenGraph Tags"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://go.dev/",
+      "checked": "2026-12-19T11:47:39.561Z",
+      "words": 833,
+      "seo_score": 75,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Missing Image Alt Text",
+        "Missing OpenGraph Tags"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article"
+      ]
+    },
+    {
+      "url": "https://kotlinlang.org/",
+      "checked": "2026-12-19T11:47:43.712Z",
+      "words": 668,
+      "seo_score": 88,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Missing Image Alt Text"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article",
+        "Product"
+      ]
+    },
+    {
+      "url": "https://www.postgresql.org/",
+      "checked": "2026-12-19T11:47:47.340Z",
+      "words": 927,
+      "seo_score": 88,
+      "schema_score": 0,
+      "issues": [
+        "Meta Description Length",
+        "Missing Canonical Tag"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article"
+      ]
+    },
+    {
+      "url": "https://sqlite.org/",
+      "checked": "2026-12-19T11:47:50.690Z",
+      "words": 230,
+      "seo_score": 50,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Missing Meta Description",
+        "Missing H1",
+        "Missing Canonical Tag",
+        "Missing OpenGraph Tags",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "FAQPage"
+      ]
+    },
+    {
+      "url": "https://www.nginx.org/",
+      "checked": "2026-12-19T11:47:56.756Z",
+      "words": 343,
+      "seo_score": 69,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Missing Meta Description",
+        "Missing Canonical Tag",
+        "Missing OpenGraph Tags"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article"
+      ]
+    },
+    {
+      "url": "https://git-scm.com/",
+      "checked": "2026-12-19T11:47:58.184Z",
+      "words": 73,
+      "seo_score": 44,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Missing Meta Description",
+        "Missing H1",
+        "Missing Image Alt Text",
+        "Missing Canonical Tag",
+        "Missing OpenGraph Tags",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    },
+    {
+      "url": "https://www.docker.com/",
+      "checked": "2026-12-19T11:47:59.489Z",
+      "words": 680,
+      "seo_score": 94,
+      "schema_score": 60,
+      "issues": [
+        "Missing Image Alt Text"
+      ],
+      "gaps": [
+        "Organization",
+        "Article"
+      ]
+    },
+    {
+      "url": "https://tailwindcss.com/",
+      "checked": "2026-12-19T11:48:02.764Z",
+      "words": 688,
+      "seo_score": 75,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Missing Image Alt Text",
+        "Missing Canonical Tag"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite",
+        "Article"
+      ]
+    },
+    {
+      "url": "https://getbootstrap.com/",
+      "checked": "2026-12-19T11:48:05.976Z",
+      "words": 83,
+      "seo_score": 81,
+      "schema_score": 0,
+      "issues": [
+        "Title Length",
+        "Meta Description Length",
+        "Low Word Count"
+      ],
+      "gaps": [
+        "Organization",
+        "WebSite"
+      ]
+    }
+  ],
+  "skipped": [
+    "deno.com",
+    "www.ruby-lang.org"
+  ]
+}

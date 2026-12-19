@@ -28,7 +28,7 @@ try {
 
   db = new Database(join(root, 'data/audits.db'), { fileMustExist: true });
   db.prepare("INSERT INTO audits (id,url,status,current_stage) VALUES ('sample','https://sample.test','running','content')").run();
-  for (const path of ['/', '/history', '/audit/sample', '/api/audit?id=sample']) {
+  for (const path of ['/', '/history', '/compare', '/audit/sample', '/api/audit?id=sample']) {
     assert.equal((await fetch(base + path)).status, 401, path);
   }
   assert.equal((await fetch(base + '/demo')).status, 200);
@@ -67,6 +67,17 @@ try {
   await page.getByRole('link', { name: 'History', exact: true }).click();
   await page.getByRole('searchbox').fill('sample.test');
   await page.locator('a.audit-row').waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  db.exec(`
+    INSERT INTO audits (id,url,status,overall_score,created_at)
+    VALUES ('old','https://sample.test','completed',60,'2026-01-01'),
+           ('new','https://sample.test','completed',80,'2026-01-02');
+    INSERT INTO pages (id,audit_id,url) VALUES ('1','old','https://sample.test'),('2','new','https://sample.test');
+  `);
+  await page.goto(base + '/compare');
+  await page.getByText('+20', {exact:true}).waitFor();
+  await page.getByRole('button', {name:'Swap reports'}).click();
+  await page.getByText('-20', {exact:true}).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   console.log('Passed private access, submission, polling, retry, demo, and mobile history.');
