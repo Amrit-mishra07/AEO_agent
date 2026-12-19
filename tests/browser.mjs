@@ -19,7 +19,7 @@ try {
   cpSync('public', join(root, 'public'), { recursive: true });
   server = spawn(process.execPath, ['server.js'], {
     cwd: root, stdio: 'inherit',
-    env: { ...process.env, HOSTNAME: '127.0.0.1', PORT: '3197', GEMINI_API_KEY: key, AEO_API_KEY: key },
+    env: { ...process.env, HOSTNAME: '127.0.0.1', PORT: '3197', GEMINI_API_KEY: key, AEO_API_KEY: key, GOOGLE_CLIENT_ID: '', AEO_ARCHIVE_URL: '', RENDER_EXTERNAL_URL: base },
   });
   for (let i = 0; i < 100 && server.exitCode === null; i++) {
     if (await fetch(base + '/api/health').catch(() => null)) break;
@@ -29,19 +29,28 @@ try {
   db = new Database(join(root, 'data/audits.db'), { fileMustExist: true });
   db.prepare("INSERT INTO audits (id,url,status,current_stage) VALUES ('sample','https://sample.test','running','content')").run();
   for (const path of ['/', '/history', '/compare', '/audit/sample', '/api/audit?id=sample']) {
-    assert.equal((await fetch(base + path)).status, 401, path);
+    const result = await fetch(base + path, {redirect:'manual'});
+    assert.equal(result.headers.get('www-authenticate'), null);
+    assert.equal(result.status, path.startsWith('/api/') ? 401 : 307, path);
   }
   assert.equal((await fetch(base + '/demo')).status, 200);
 
   browser = await chromium.launch(process.env.CHROME_PATH
     ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
   const page = await browser.newPage({
-    httpCredentials: { username: 'aeo', password: key }, reducedMotion: 'reduce',
+    reducedMotion: 'reduce',
   });
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', {name:'Sign in to AEO Agent'}).waitFor();
+  await page.getByLabel('Owner access key').fill('bad');
+  await page.getByRole('button', {name:'Sign in'}).click();
+  await page.getByText('Check your owner access key and try again.').waitFor();
+  await page.getByLabel('Owner access key').fill(key);
+  await page.getByRole('button', {name:'Sign in'}).click();
+  await page.getByText(/audits left today/).waitFor();
   const input = page.getByRole('textbox', { name: 'Website URL' });
   await input.fill('sample.test');
   const poll = page.waitForResponse(r => r.url().endsWith('/api/audit?id=sample') && r.status() === 200);
@@ -98,6 +107,9 @@ try {
   await page.getByText('Saved here').first().waitFor({state:'detached'});
   await page.goto(base + '/audit/new');
   await page.getByText(/This report is unavailable/).waitFor();
+  await page.getByRole('button', {name:'Sign out'}).click();
+  await page.waitForURL('**/sign-in');
+  assert.equal((await page.request.get(base+'/api/audit')).status(),401);
   assert.deepEqual(errors, []);
   console.log('Passed private access, submission, polling, retry, demo, mobile history, browser recovery, comparison and clearing saved reports.');
 } finally {

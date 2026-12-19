@@ -27,12 +27,13 @@ function reports(operation, write = false) {
   });
 }
 
-export function useReportHistory(serverRows) {
+export function useReportHistory(serverRows, enabled) {
   const [local, setLocal] = useState([]);
   const [error, setError] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     reports(store => store.getAll()).then(setLocal).catch(() => setError(true));
-  }, []);
+  }, [enabled]);
   const ids = new Set(serverRows.map(row => row.id));
   const saved = local.filter(row => !ids.has(row.id)).map(row => ({
     id: row.id, url: row.url, status: 'completed', created_at: row.createdAt, completed_at: row.completedAt,

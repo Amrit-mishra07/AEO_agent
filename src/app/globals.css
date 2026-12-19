@@ -167,3 +167,8 @@ h2 { font-size:1.38rem; font-weight:630; letter-spacing:-.04em; }
   .metric,.metric:first-child { grid-template-columns:1.18fr 1fr 1.2fr .8fr; padding:16px 9px; gap:5px; font-size:clamp(10px,3vw,14px); }
   .compare .section-heading { flex-wrap:wrap; }
 }
+
+.allowance {font-size:14px;color:var(--text-2);margin:14px auto 0;text-align:center}
+
+@media (max-width: 470px) { .utilities:has([aria-label="Sign out"]) .demo-link {display:none} }
+@media (min-width: 881px) and (max-width: 1070px) { .header:has([aria-label="Sign out"]) .main-nav {gap:16px; left:46%} }

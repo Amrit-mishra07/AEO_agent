@@ -5,12 +5,15 @@ import AuditForm from '@/components/home/AuditForm';
 import RecentAudits from '@/components/home/RecentAudits';
 import SampleReportPreview from '@/components/home/SampleReportPreview';
 import Waves from '@/components/home/Waves';
-import { readHistory } from '@/lib/report-data';
+import { remaining, dailyLimit } from '@/lib/usage';
+import { protectedApp } from '@/lib/audit-access';
+import { readHistory, requireViewer } from '@/lib/report-data';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const audits = await readHistory();
+  const account = await requireViewer();
+  const [audits, left] = await Promise.all([readHistory(), protectedApp() ? remaining(account).catch(() => null) : null]);
   return (
     <>
       <section className="hero" aria-labelledby="home-title">
@@ -20,6 +23,7 @@ export default async function HomePage() {
           <p>{process.env.GEMINI_API_KEY
             ? 'See how Gemini finds, understands, and cites your website.'
             : 'Check SEO and structured data for free. Add a Gemini key in Options for AI checks.'}</p>
+          {left !== null && <div className="allowance">{left} of {dailyLimit()} audits left today · Resets at 00:00 UTC</div>}
           <Suspense fallback={<div className="composer skeleton"/>}><AuditForm/></Suspense>
         </div>
       </section>

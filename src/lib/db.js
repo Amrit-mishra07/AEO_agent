@@ -73,6 +73,8 @@ export function cleanupStaleAudits(db, maxAgeMinutes = 15) {
 
 export function initializeDB(db) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS aeo_usage (account TEXT PRIMARY KEY, day TEXT NOT NULL, used INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY, account TEXT NOT NULL, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS audits (
       id TEXT PRIMARY KEY,
       url TEXT NOT NULL,
@@ -186,6 +188,7 @@ export function initializeDB(db) {
   addColumnIfNotExists(db, 'citations', 'sentiment', "TEXT DEFAULT 'neutral'");
   addColumnIfNotExists(db, 'citations', 'competitors', 'TEXT');
 
+  addColumnIfNotExists(db, 'audits', 'owner_id', "TEXT NOT NULL DEFAULT 'operator'");
   // Old reports have no cache key and remain available in history.
   addColumnIfNotExists(db, 'audits', 'cache_key', 'TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS idx_audits_cache ON audits(cache_key, completed_at DESC)');
@@ -210,16 +213,17 @@ function auditCacheKey(url, keywords) {
   return JSON.stringify([target.href, [...new Set(queries)].sort()]);
 }
 
-export function createAudit(url, keywords = []) {
+export function createAudit(url, keywords = [], owner = 'operator') {
   const db = getDB();
   const id = uuidv4();
   const stmt = db.prepare(`
-    INSERT INTO audits (id, url, keywords, cache_key, status, current_stage)
-    VALUES (@id, @url, @keywords, @cache_key, 'pending', 'pending')
+    INSERT INTO audits (id, owner_id, url, keywords, cache_key, status, current_stage)
+    VALUES (@id, @owner, @url, @keywords, @cache_key, 'pending', 'pending')
   `);
   
   stmt.run({
     id,
+    owner,
     url,
     keywords: keywords.length ? JSON.stringify(keywords) : '',
     cache_key: auditCacheKey(url, keywords),
@@ -273,12 +277,12 @@ export function getAudit(id) {
   };
 }
 
-export function listAudits(limit = 20) {
+export function listAudits(limit = 20, owner = 'operator') {
   const db = getDB();
   const rows = db.prepare(`
     SELECT *, EXISTS(SELECT 1 FROM pages WHERE audit_id = audits.id) AS has_pages
-    FROM audits ORDER BY created_at DESC LIMIT ?
-  `).all(limit);
+    FROM audits WHERE owner_id = ? ORDER BY created_at DESC LIMIT ?
+  `).all(owner, limit);
   return rows.map(row => {
     if (row.status === 'completed' && !row.has_pages) {
       row.status = row.current_stage = 'failed';
@@ -290,14 +294,14 @@ export function listAudits(limit = 20) {
   });
 }
 
-export function findRecentCompletedAudit(targetUrl, maxAgeDays = 7, keywords = []) {
+export function findRecentCompletedAudit(targetUrl, maxAgeDays = 7, keywords = [], owner = 'operator') {
   const match = getDB().prepare(`
     SELECT id FROM audits
-    WHERE cache_key = ? AND status = 'completed'
+    WHERE owner_id = ? AND cache_key = ? AND status = 'completed'
       AND datetime(COALESCE(completed_at, created_at)) >= datetime('now', '-' || ? || ' days')
       AND EXISTS (SELECT 1 FROM pages WHERE audit_id = audits.id)
     ORDER BY COALESCE(completed_at, created_at) DESC LIMIT 1
-  `).get(auditCacheKey(targetUrl, keywords), maxAgeDays);
+  `).get(owner, auditCacheKey(targetUrl, keywords), maxAgeDays);
   return match ? getAudit(match.id) : null;
 }
 

@@ -39,7 +39,7 @@
 
 ## Hosted app
 
-[Open the full app on Render](https://aeo-agent-kpuj.onrender.com/) with the shared sign-in provided by the operator. It may take a moment to wake up. The [public demo](https://aeo-agent-kpuj.onrender.com/demo) needs no password.
+[Open the full app on Render](https://aeo-agent-kpuj.onrender.com/) and use the sign-in page. It may take a moment to wake up. The [public demo](https://aeo-agent-kpuj.onrender.com/demo) needs no password.
 
 The hosted app uses a server-side Gemini key. Enter a public URL for page analysis and add a question to check whether Gemini cites the site. If Google Search hits its quota, the audit stops retrying Search for the remaining questions. Gemini can still suggest links from the question alone. When a link matches the audited domain, the app asks [URL Context](https://ai.google.dev/gemini-api/docs/url-context) to retrieve it. A verified link requires both successful retrieval and either a Google passage attribution to that exact URL or a verbatim match on the same crawled page (at least 40 characters and seven words). Answers without that evidence are labeled as ungrounded.
 
@@ -47,7 +47,7 @@ To limit Gemini usage, the audit requests up to two drafts each for schema, meta
 
 **Reading the results** — Google Search frequency includes only search answers with attributed sources. A verified URL Context link earns 50 base visibility points, compared with 100 for a supported Search citation. It never increases Search frequency. Naming a brand in your question tests whether the model can cite it. Use unbranded questions to measure discovery.
 
-Everyone with the shared sign-in can read completed reports. The hosted app archives them in Neon. Opening a completed report also saves a copy in this browser. On a shared device, clear those copies from **History** before leaving.
+Signed-in accounts have separate histories and three new audits per UTC day by default. Viewing reports and reusing a cached result cost no audits. A fresh run counts when accepted, even if the crawl fails. The public demo does not use your allowance.
 
 ## Read a report
 
@@ -124,12 +124,14 @@ Results depend on the questions, model and time of the audit. A score cannot pre
 | Environment variable | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Server key for Gemini scoring, search and suggested fixes. A user can supply a key for one audit under **Options**. |
-| `AEO_API_KEY` | Shared password for the audit form, reports, history and audit API. The browser username is `aeo`. |
+| `AEO_API_KEY` | Owner access key and API bearer token. Keep it private. |
+| `GOOGLE_CLIENT_ID` | Public web client ID for Google Identity Services. Enables the Google button. |
+| `AEO_DAILY_LIMIT` | New runs per signed-in account per UTC day. Defaults to 3. |
 | `AEO_ARCHIVE_URL` | Optional server-only Neon connection for [persistent reports](#persistent-reports). |
 | `GEMINI_MODEL` | Optional model override. Defaults to `gemini-3.5-flash-lite`. |
 
 > [!WARNING]
-> Set a long random `AEO_API_KEY` and use HTTPS before exposing the app to others. Without a password, anyone who can reach the app can use your Gemini quota and read the audit history. All signed-in users share the same reports.
+> Set a long random `AEO_API_KEY` and use HTTPS before exposing the app to others. Without a password, anyone who can reach the app can use your Gemini quota and read the audit history. Use a separate Google account for each user.
 
 Page content and queries go to Gemini. A personal Gemini key entered in the form passes through the server running the audit. SQLite stores URLs, questions and results in `data/audits.db`. Keep credentials and confidential information out of submitted URLs and questions.
 
@@ -137,14 +139,22 @@ Page content and queries go to Gemini. A personal Gemini key entered in the form
 
 ### Render
 
-[Deploy the full app on Render](https://render.com/deploy?repo=https://github.com/Amrit-mishra07/AEO_agent) using the [free Docker blueprint](render.yaml). Supply `GEMINI_API_KEY` as a secret during setup or leave it blank for per-audit keys. Find the generated `AEO_API_KEY` in the service environment and sign in as `aeo`. Verify `/api/health` and start a test audit. The public `/demo` route serves as the startup health check.
+[Deploy the full app on Render](https://render.com/deploy?repo=https://github.com/Amrit-mishra07/AEO_agent) using the [free Docker blueprint](render.yaml). Supply `GEMINI_API_KEY` as a secret during setup or leave it blank for per-audit keys. Use the generated `AEO_API_KEY` in the owner form. Verify `/api/health` and start a test audit. The public `/demo` route serves as the startup health check.
 
 [Render Free](https://render.com/docs/free) can spin down and lose SQLite history. Google bills Gemini separately. Check [model and grounding availability](https://ai.google.dev/gemini-api/docs/pricing) before testing citations.
+
+#### Google sign-in
+
+1. Configure the audience and branding in [Google Auth Platform](https://console.cloud.google.com/auth/clients). Create a **Web application** client.
+2. Register your exact HTTPS origin under **Authorized JavaScript origins**. For this deployment use `https://aeo-agent-kpuj.onrender.com`. Add test users if the app is in testing.
+3. Set `GOOGLE_CLIENT_ID` on the server and redeploy. The app uses Google's ID token callback and verifies the token on the server. No client secret is needed. For hosts outside Render set `NEXT_PUBLIC_APP_URL` to the canonical HTTPS origin if the app sits behind a reverse proxy.
+
+The owner form works independently and retains access to pre-existing reports. Never share the owner key with visitors. Only owner reports use browser recovery. Clear browser copies in **History** on shared devices. Google accounts are identified by a hash of the Google subject ID. Sessions last up to seven days and end when signed out or when Render replaces its local database.
 
 #### Persistent reports
 
 1. Create a [Neon Free](https://neon.com/docs/introduction/plans) project and run [db/archive.sql](db/archive.sql) in its SQL editor.
-2. Give the app a dedicated login with schema usage and only `SELECT` and `INSERT` on `public.aeo_reports`.
+2. Give the app a dedicated login with schema usage and only `SELECT` and `INSERT` on `public.aeo_reports`. Grant `SELECT`, `INSERT` and `UPDATE` on `public.aeo_usage` to that login. Existing installations should rerun the SQL before deploying.
 3. Set its pooled connection string as `AEO_ARCHIVE_URL` in Render's **Environment** settings and redeploy. Keep the connection string out of Git.
 
 SQLite handles active audits. When an audit completes, the server tries to archive the full report, including page data and questions. History merges the latest 20 server records with copies from this browser. Older archived reports remain accessible by direct link. Clearing browser copies leaves server records intact.
@@ -175,7 +185,7 @@ git archive -o ../aeo-agent-space.zip --add-file=docs/space/README.md HEAD -- \
   Dockerfile .dockerignore LICENSE package.json package-lock.json next.config.mjs jsconfig.json src public
 ```
 
-Extract the ZIP and upload its contents to the root of the Space repository. Open the direct app URL, sign in as `aeo` and check `/api/health`.
+Extract the ZIP and upload its contents to the root of the Space repository. Open the direct app URL, sign in with the owner key and check `/api/health`.
 
 The [free CPU tier](https://huggingface.co/docs/hub/spaces-overview) can sleep and has temporary storage. Export important reports before a restart. [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) is separate from hosting.
 
@@ -201,7 +211,7 @@ A new audit returns HTTP `201` with an ID. A cache hit returns HTTP `200` with `
 | `GET /api/audit` | Lists the 20 most recent audits. |
 | `GET /api/health` | Returns `healthy` with a configured server key, `technical` without one, or HTTP 503 on database failure. No Gemini request is made. |
 
-The server allows two concurrent audits and five submission requests per IP per ten minutes. If you receive HTTP `429`, wait before retrying.
+The server allows two concurrent audits and five submission requests per Google account or owner IP per ten minutes. If you receive HTTP `429`, wait before retrying.
 
 ## Development
 

@@ -1,0 +1,26 @@
+.signin {
+  min-height:calc(100svh - var(--bar) - 95px);
+  display:grid; place-items:center; position:relative; isolation:isolate;
+  padding:48px 20px; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 40%,transparent 15%,#448cff0c 65%,transparent);
+}
+.signin .waves {position:absolute; width:100%;height:min(620px,90%);inset:50% 0 auto;transform:translateY(-50%);z-index:-1;pointer-events:none}
+.signin-card {
+  width:min(440px,100%); min-width:0; background:var(--bg); border:1px solid var(--border);
+  border-radius:28px; padding:42px 40px 28px; text-align:center;
+  box-shadow:0 26px 74px -28px #10366b33,0 3px 9px #153b6906;
+}
+.signin-card .logomark { display:block; width:54px; height:54px; margin:0 auto 22px }
+.signin-card h1 {font-size:clamp(24px,4vw,30px);line-height:1.2;letter-spacing:-.055em;margin:0 0 12px;font-weight:640}
+.signin-card>p {font-size:16px;line-height:1.5;max-width:300px;margin:auto;color:var(--text-2)}
+.signin-actions {margin:30px auto 18px}
+.google-entry {min-height:40px;display:flex;justify-content:center}
+.signin-actions summary {cursor:pointer;color:var(--text-2);font-size:14px;margin:20px 0 14px}
+.signin-actions label {display:block;text-align:left;font-weight:550;font-size:14px}
+.signin-actions input {display:block;background:var(--bg-input);border:1px solid var(--border-strong);font-size:16px;padding:0 14px;height:48px;margin:8px 0 14px;width:100%;border-radius:12px;font-weight:400}
+.signin-actions .btn {width:100%;height:48px;justify-content:center}
+.signin-actions [role=alert] {margin:12px 0 0;color:var(--text);font-size:14px}
+.signin-meta,.signin-card>a {display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--text-2)}
+.signin-card>a {font-size:14px;color:var(--accent);font-weight:560;padding-top:22px;margin-top:28px;border-top:1px solid var(--border)}
+.signin-card>a:hover {text-decoration:underline}
+@media(max-width:520px){.signin{padding:26px 14px}.signin-card{padding:30px 20px 22px}.signin .waves{width:170%;left:-35%}}

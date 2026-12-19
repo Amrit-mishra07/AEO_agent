@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { saveReport } from '@/lib/archive';
 import { findReport, recentReports } from '@/lib/report-store';
-import { isAuthorized } from '@/lib/audit-access';
+import { reserveAudit } from '@/lib/usage';
+import { viewer, protectedApp } from '@/lib/audit-access';
 import { 
   createAudit, 
   updateAudit, 
@@ -82,32 +83,34 @@ function getClientIp(request) {
 
 // GET: list audits or get single audit
 export async function GET(request) {
-  if (!isAuthorized(request.headers)) {
-    return NextResponse.json({ error: 'Unauthorized: Invalid or missing API key' }, { status: 401 });
+  const owner = viewer(request.headers, true);
+  if (!owner) {
+    return NextResponse.json({ error: 'Sign in to access your audits.' }, { status: 401 });
   }
 
   const searchParams = request.nextUrl.searchParams;
   const id = searchParams.get('id');
   if (id) {
-    const audit = await findReport(id);
+    const audit = await findReport(id, owner);
     if (!audit) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json(audit);
   }
-  return NextResponse.json(await recentReports());
+  return NextResponse.json(await recentReports(owner));
 }
 
 // POST: create and run audit
 export async function POST(request) {
   // 1. Optional API key authentication if configured
-  if (!isAuthorized(request.headers)) {
-    return NextResponse.json({ error: 'Unauthorized: Invalid or missing API key' }, { status: 401 });
+  const owner = viewer(request.headers, true);
+  if (!owner) {
+    return NextResponse.json({ error: 'Sign in to access your audits.' }, { status: 401 });
   }
 
   // 2. Sliding window IP rate limiter
-  const clientIp = getClientIp(request);
+  const clientIp = owner === 'operator' ? getClientIp(request) : owner;
   if (!checkRateLimit(clientIp)) {
     return NextResponse.json(
-      { error: 'Rate limit exceeded. Maximum 5 audits per 10 minutes from this IP address.' },
+      { error: 'Rate limit exceeded. Maximum 5 audits per 10 minutes per account or operator IP.' },
       { status: 429 }
     );
   }
@@ -144,7 +147,7 @@ export async function POST(request) {
   }
 
   if (!forceRefresh && hasGemini) {
-    const cachedAudit = findRecentCompletedAudit(url, 7, keywords);
+    const cachedAudit = findRecentCompletedAudit(url, 7, keywords, owner);
     if (cachedAudit) {
       return NextResponse.json({
         id: cachedAudit.id,
@@ -163,8 +166,16 @@ export async function POST(request) {
     );
   }
 
-  // Create audit record
-  const audit = createAudit(url, keywords);
+  if (protectedApp()) {
+    try {
+      if (!await reserveAudit(owner)) {
+        return NextResponse.json({ error: 'Daily audit limit reached. Your allowance resets at 00:00 UTC.' }, { status: 429 });
+      }
+    } catch {
+      return NextResponse.json({ error: 'Could not check your daily allowance. Try again shortly.' }, { status: 503 });
+    }
+  }
+  const audit = createAudit(url, keywords, owner);
   const auditId = audit.id;
   
   // Start the audit process (don't await — let it run asynchronously, scoped with user key if provided)

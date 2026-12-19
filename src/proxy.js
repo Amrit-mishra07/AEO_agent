@@ -1,14 +1,11 @@
-import { isAuthorized } from '@/lib/audit-access';
+import { NextResponse } from 'next/server';
 
+// Preserve the destination. Pages and APIs always validate the session themselves.
 export function proxy(request) {
-  if (!isAuthorized(request.headers)) {
-    return new Response('Sign in with username aeo and the configured access key.', {
-      status: 401,
-      headers: {
-        'WWW-Authenticate': 'Basic realm="AEO Agent", charset="UTF-8"',
-        'Cache-Control': 'no-store',
-      },
-    });
+  if ((process.env.AEO_API_KEY || process.env.GOOGLE_CLIENT_ID) && !request.cookies.has('aeo_session')) {
+    const target = new URL('/sign-in', process.env.RENDER_EXTERNAL_URL || request.url);
+    target.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
+    return NextResponse.redirect(target);
   }
 }
 
