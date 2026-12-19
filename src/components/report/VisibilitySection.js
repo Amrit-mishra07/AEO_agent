@@ -15,9 +15,10 @@ export default function VisibilitySection({ citations, domain, keywords }) {
             <p>Gemini could not answer this query. It was excluded from your score.</p>
           </ReportItem>
         ) :
-          <ReportItem key={item.id} title={item.query} subtitle={item.isUngrounded ? 'Fallback without live search' : null}
+          <ReportItem key={item.id} title={item.query} subtitle={item.citationType === 'url_citation' ? 'Verified separately from Google Search' : item.isUngrounded ? 'Fallback without live search' : null}
             label={CITATION_STATUS_LABELS[item.citationType]} tone={item.citationType === 'grounded_citation' ? 'good' : 'neutral'}>
             <p>{item.engine}</p>
+            {item.citationType === 'url_citation' && <p>Gemini suggested this link, then retrieved it and attributed the passage below to the page. This check is excluded from Google Search citation frequency.</p>}
             {item.snippet && <blockquote>“{item.snippet}”</blockquote>}
             {item.sourceUrl && (domain.endsWith('.example') ? <p>{item.sourceUrl}</p> :
               <p><a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Open cited source <ArrowUpRight size={14}/></a></p>)}

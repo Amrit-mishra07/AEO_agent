@@ -11,6 +11,7 @@ const dimensions = [
 export default function ExecutiveSummary({ audit, preview = false }) {
   const { overallScore, grade, citationsSummary, scores, keywords } = audit;
   const { groundedCount, groundedEligibleCount, mentionCount } = citationsSummary;
+  const verified = audit.citations.filter(item => item.citationType === 'url_citation').length;
   const prefix = preview ? '/demo' : '';
   return (
     <section className="panel overview" id="summary" aria-label="Audit summary">
@@ -37,6 +38,9 @@ export default function ExecutiveSummary({ audit, preview = false }) {
           <div><strong>{groundedCount}</strong> / {groundedEligibleCount}</div>
           <p>Gemini linked to the site in {groundedCount} of {groundedEligibleCount} search {groundedEligibleCount === 1 ? 'response' : 'responses'}.
             {mentionCount > 0 && ` It mentioned the brand without linking ${mentionCount === 1 ? 'once' : mentionCount+' times'}.`}</p>
+        </> : verified ? <>
+          <div><strong>{verified}</strong> verified</div>
+          <p>Gemini cited this site with URL Context. Google Search frequency is unavailable.</p>
         </> : <>
           <h3>{keywords.length ? 'Unavailable' : 'No queries'}</h3>
           <p>{keywords.length ? 'No search results were available for these queries.' : 'Add queries to your next audit to see how often Gemini links to you.'}</p>

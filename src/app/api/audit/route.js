@@ -319,7 +319,7 @@ async function runAudit(auditId, url, keywords, hasGemini) {
     const technicalScore = calculateTechnicalReadinessScore(seoScore, schemaScore, contentScore);
     const visibilityScore = calculateVisibilityScore(citationResults?.results);
     const incomplete = contentScore == null || contentResults?.pageScores?.some(page => page.error) ||
-      (hasKeywords && (citationResults?.results?.length !== keywords.length || citationResults.results.some(c => c.status === 'failed')));
+      (hasKeywords && (citationResults?.results?.length !== keywords.length || citationResults.results.some(c => c.status === 'failed' || c.isUngrounded)));
     const overallScore = calculateOverallScore(seoScore, schemaScore, contentScore, visibilityScore);
     
     // Update audit with complete results

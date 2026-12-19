@@ -132,6 +132,8 @@ export function calculateVisibilityScore(citations = []) {
     
     if (type === 'grounded_citation') {
       itemScore = 100;
+    } else if (type === 'url_citation') {
+      itemScore = 50;
     } else if (type === 'brand_mention') {
       // Heavily discount ungrounded LLM memory mentions vs verified live Google search retrieval
       itemScore = isUngrounded ? 15 : 50;

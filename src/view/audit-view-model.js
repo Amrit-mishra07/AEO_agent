@@ -284,7 +284,7 @@ export function toAuditViewModel(rawAudit, history = []) {
 }
 
 export function isSearchResponse(item) {
-  return !item.isUngrounded && item.citationType !== 'failed' && item.status !== 'failed';
+  return item.citationType !== 'url_citation' && !item.isUngrounded && item.citationType !== 'failed' && item.status !== 'failed';
 }
 
 export function summarizeCitations(citations = []) {

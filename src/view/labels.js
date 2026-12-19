@@ -29,6 +29,7 @@ export const CONTENT_DIMENSION_DESCRIPTIONS = {
 };
 
 export const CITATION_STATUS_LABELS = {
+  url_citation: 'Link verified with URL Context',
   grounded_citation: 'Cited with a source link',
   brand_mention: 'Mentioned, no link',
   not_cited: 'Not mentioned',

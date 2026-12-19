@@ -1,4 +1,4 @@
-import { generateGroundedSearch, generateContent } from './gemini.js';
+import { generateGroundedSearch, generateContent, verifyUrlCitation } from './gemini.js';
 import { getDomain } from 'tldts';
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -24,25 +24,15 @@ export function resolveSourceDomain(src) {
   const url = src.url || '';
   const title = (src.title || '').trim();
 
-  // If url is not a Google redirect or cloud domain, use url apex
-  if (url && !url.includes('google.com') && !url.includes('googleusercontent.com')) {
-    const fromUrl = getApexDomain(url);
-    if (fromUrl && fromUrl.includes('.')) return fromUrl;
-  }
-
-  // Google Search grounding chunks place the source domain or page title in web.title
-  if (title) {
-    const urlMatch = title.match(/(?:https?:\/\/)?([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
-    if (urlMatch && urlMatch[1]) {
-      return getApexDomain(urlMatch[1]);
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'vertexaisearch.cloud.google.com' && parsed.pathname.startsWith('/grounding-api-redirect/')) {
+      return /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(title) ? getApexDomain(title) : '';
     }
-    const fromTitle = getApexDomain(title);
-    if (fromTitle && fromTitle.includes('.')) {
-      return fromTitle;
-    }
+    return getApexDomain(parsed.hostname);
+  } catch {
+    return '';
   }
-
-  return url ? getApexDomain(url) : '';
 }
 
 function escapeRegex(str) {
@@ -122,7 +112,7 @@ export function analyzeCitation(groundedResult, siteUrl, keyword) {
     const matchingSentences = sentences.filter(s => {
       return containsWordBoundary(s, targetApex) || (brandName.length >= 3 && containsWordBoundary(s, brandName));
     });
-    citationContext = matchingSentences.slice(0, 2).join(' ').trim();
+    citationContext = matchingSource?.excerpt || matchingSentences.slice(0, 2).join(' ').trim();
   }
 
   // 4. Sentiment detection
@@ -151,6 +141,17 @@ export function analyzeCitation(groundedResult, siteUrl, keyword) {
   };
 }
 
+// The model chooses links before it sees the audit target. Only check a link it supplied.
+async function checkModelLink(text, siteUrl, keyword) {
+  for (const link of text.match(/https:\/\/[^\s<>"`\]]+/gi) || []) {
+    const url = URL.parse(link.replace(/[).,;:]+$/, ''));
+    if (!url || url.username || url.password || url.port || getApexDomain(url.hostname) !== getApexDomain(siteUrl)) continue;
+    url.hash = '';
+    return verifyUrlCitation(keyword, url.href).catch(() => null);
+  }
+  return null;
+}
+
 /**
  * Checks if a site is cited by AI engines with live Google Search Grounding.
  * @param {string} siteUrl
@@ -160,6 +161,7 @@ export function analyzeCitation(groundedResult, siteUrl, keyword) {
  */
 export async function probeCitations(siteUrl, keywords, options = {}) {
   const results = [];
+  let searchAvailable = true;
   let totalGroundedCitations = 0;
   let totalBrandMentions = 0;
   
@@ -177,17 +179,25 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
       let groundedResult;
       let engineName = 'Gemini (Google Search Grounded)';
 
-      try {
-        groundedResult = await generateGroundedSearch(prompt);
-      } catch (groundingErr) {
-        console.warn(`[Citation Probe] Grounded search failed for "${keyword}", falling back to ungrounded Gemini:`, groundingErr.message);
-        const fallbackText = await generateContent(prompt);
-        groundedResult = { text: fallbackText, sources: [], webSearchQueries: [] };
-        engineName = 'Gemini (Ungrounded Fallback)';
+      if (searchAvailable) {
+        try {
+          groundedResult = await generateGroundedSearch(prompt);
+        } catch (error) {
+          // Avoid spending the rest of this audit retrying a blocked tool.
+          if (error.status === 429) searchAvailable = false;
+        }
+      }
+
+      let verified = null;
+      if (!groundedResult?.sources.length) {
+        const text = await generateContent(prompt + '\nInclude the direct HTTPS URL of each cited source. Use only links you know.');
+        verified = await checkModelLink(text, siteUrl, keyword);
+        groundedResult = { text, sources: verified ? [verified] : [] };
+        engineName = verified ? 'Gemini (URL Context)' : 'Gemini (Ungrounded Fallback)';
       }
 
       const analysis = analyzeCitation(groundedResult, siteUrl, keyword);
-
+      if (verified) analysis.citationType = 'url_citation';
       const isUngrounded = engineName.includes('Ungrounded');
 
       results.push({
@@ -202,7 +212,7 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
         competitorsCited: analysis.competitors.length > 0 ? analysis.competitors.join(', ') : 'None detected',
         citationContext: analysis.citationContext,
         responseText: groundedResult.text,
-        status: analysis.citationType === 'grounded_citation' ? 'cited' : (analysis.citationType === 'brand_mention' ? 'mentioned' : 'not_cited')
+        status: verified ? 'verified' : analysis.citationType === 'grounded_citation' ? 'cited' : (analysis.citationType === 'brand_mention' ? 'mentioned' : 'not_cited')
       });
 
       if (analysis.citationType === 'grounded_citation') {
@@ -212,7 +222,7 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
       }
 
     } catch (error) {
-      console.error(`Failed to probe keyword "${keyword}":`, error);
+      console.error('Citation probe failed', error.status);
       results.push({
         keyword,
         engine: 'Gemini',
@@ -236,11 +246,13 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
   }
 
   const validProbed = results.filter(r => r.status !== 'failed');
+  const searches = validProbed.filter(r => !r.isUngrounded && r.citationType !== 'url_citation');
+  const totalVerifiedLinks = validProbed.filter(r => r.citationType === 'url_citation').length;
   const totalProbed = results.length;
   // Citation rate measures true grounded source citations (failed probes excluded)
-  const citationRate = validProbed.length > 0 ? Math.round((totalGroundedCitations / validProbed.length) * 100) : null;
+  const citationRate = searches.length > 0 ? Math.round((totalGroundedCitations / searches.length) * 100) : null;
   // Visibility rate measures grounded citations + brand mentions (failed probes excluded)
-  const visibilityRate = validProbed.length > 0 ? Math.round(((totalGroundedCitations + (totalBrandMentions * 0.5)) / validProbed.length) * 100) : null;
+  const visibilityRate = validProbed.length > 0 ? Math.round(((totalGroundedCitations + (totalBrandMentions + totalVerifiedLinks) * 0.5) / validProbed.length) * 100) : null;
 
   return {
     results,
@@ -250,6 +262,7 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
       totalProbed,
       validProbedCount: validProbed.length,
       totalGroundedCitations,
+      totalVerifiedLinks,
       totalBrandMentions
     }
   };
