@@ -24,7 +24,7 @@ export async function GET() {
   const geminiConfigured = Boolean(process.env.GEMINI_API_KEY);
 
   const healthData = {
-    status: dbStatus === 'healthy' && geminiConfigured ? 'healthy' : 'degraded',
+    status: dbStatus !== 'healthy' ? 'degraded' : geminiConfigured ? 'healthy' : 'technical',
     timestamp: new Date().toISOString(),
     uptimeSeconds: Math.floor(process.uptime()),
     services: {
@@ -41,6 +41,6 @@ export async function GET() {
     responseTimeMs: Date.now() - startTime
   };
 
-  const httpStatus = healthData.status === 'healthy' ? 200 : 503;
+  const httpStatus = dbStatus === 'healthy' ? 200 : 503;
   return NextResponse.json(healthData, { status: httpStatus });
 }

@@ -18,6 +18,8 @@ export default function Report({ audit, sampleName }) {
   return (
     <>
       <ReportHeader audit={audit} sampleName={sampleName}/>
+      {audit.scores.content == null && audit.scores.visibility == null &&
+        <p className="notice"><Info size={17}/>This score uses SEO and structured data only. AI checks were unavailable.</p>}
       {audit.spaPages.length > 0 && <p className="notice"><Info size={17}/>Some pages load content with JavaScript. The crawler could only read the initial HTML.</p>}
       <ReportNav hasRewrites={hasRewrites}/>
       <ExecutiveSummary audit={audit}/>

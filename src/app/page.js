@@ -17,7 +17,9 @@ export default async function HomePage() {
         <Waves/>
         <div className="container">
           <h1 id="home-title">Does AI recommend <span>your brand?</span></h1>
-          <p>See how Gemini finds, understands, and cites your website.</p>
+          <p>{process.env.GEMINI_API_KEY
+            ? 'See how Gemini finds, understands, and cites your website.'
+            : 'Check SEO and structured data for free. Add a Gemini key in Options for AI checks.'}</p>
           <Suspense fallback={<div className="composer skeleton"/>}><AuditForm/></Suspense>
         </div>
       </section>

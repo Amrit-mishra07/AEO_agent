@@ -132,13 +132,18 @@ export async function POST(request) {
   const keywords = [...new Set(queries.map(q => q.trim()))];
   const effectiveApiKey = request.headers.get('x-gemini-api-key')?.trim() || body.apiKey?.trim() || body.geminiApiKey?.trim();
 
+  const hasGemini = Boolean(effectiveApiKey || process.env.GEMINI_API_KEY);
+  if (keywords.length && !hasGemini) {
+    return invalid('Add a Gemini key in Options to test queries, or remove the queries for a technical audit.');
+  }
+
   // Early SSRF check
   const safety = await validateSafeUrl(url);
   if (!safety.valid) {
     return NextResponse.json({ error: `Disallowed URL: ${safety.reason}` }, { status: 400 });
   }
 
-  if (!forceRefresh) {
+  if (!forceRefresh && hasGemini) {
     const cachedAudit = findRecentCompletedAudit(url, 7, keywords);
     if (cachedAudit) {
       return NextResponse.json({
@@ -164,15 +169,15 @@ export async function POST(request) {
   
   // Start the audit process (don't await — let it run asynchronously, scoped with user key if provided)
   const auditExecution = effectiveApiKey
-    ? withGeminiApiKey(effectiveApiKey, () => runAudit(auditId, url, keywords))
-    : runAudit(auditId, url, keywords);
+    ? withGeminiApiKey(effectiveApiKey, () => runAudit(auditId, url, keywords, hasGemini))
+    : runAudit(auditId, url, keywords, hasGemini);
 
   auditExecution.catch(err => console.error('Could not save audit failure', auditId, err));
 
   return NextResponse.json({ id: auditId, status: 'running', stage: 'pending' }, { status: 201 });
 }
 
-async function runAudit(auditId, url, keywords) {
+async function runAudit(auditId, url, keywords, hasGemini) {
   activeAuditsCount++;
   try {
     updateAudit(auditId, { status: 'running', current_stage: 'crawl' });
@@ -200,6 +205,16 @@ async function runAudit(auditId, url, keywords) {
     addSchemaGaps(auditId, schemaResults.gaps);
     const schemaScore = formatScore(schemaResults.overallScore);
     
+    if (!hasGemini) {
+      const score = calculateTechnicalReadinessScore(seoScore, schemaScore);
+      updateAudit(auditId, {
+        status: 'completed', current_stage: 'completed', cache_key: null,
+        seo_score: seoScore, schema_score: schemaScore,
+        technical_score: score, overall_score: score, completed_at: new Date().toISOString(),
+      });
+      return;
+    }
+
     // Step 4: Content Scoring (LLM with partial saves & concurrency pool)
     updateAuditStage(auditId, 'content');
     let contentScore = null;

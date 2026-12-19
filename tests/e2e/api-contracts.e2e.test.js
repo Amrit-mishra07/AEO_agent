@@ -32,15 +32,15 @@ describe('Layer 4: API & Security Controls (E2E Contracts)', () => {
       expect(body.services.gemini_ai.model).toBeDefined();
     });
 
-    it('returns 503 degraded when GEMINI_API_KEY is missing', async () => {
+    it('keeps technical checks available without a server Gemini key', async () => {
       const origKey = process.env.GEMINI_API_KEY;
       delete process.env.GEMINI_API_KEY;
 
       const res = await getHealth();
       const body = await res.json();
 
-      expect(res.status).toBe(503);
-      expect(body.status).toBe('degraded');
+      expect(res.status).toBe(200);
+      expect(body.status).toBe('technical');
       expect(body.services.gemini_ai.configured).toBe(false);
 
       process.env.GEMINI_API_KEY = origKey;
@@ -284,6 +284,26 @@ describe('Layer 4: API & Security Controls (E2E Contracts)', () => {
         body: JSON.stringify(body)
       }));
     }
+
+    it('completes a keyless technical audit without inventing AI results or caching it', async () => {
+      vi.stubEnv('GEMINI_API_KEY', '');
+      vi.stubEnv('AEO_API_KEY', '');
+      const url = 'https://example.com/';
+      const headers = { 'x-forwarded-for': '192.0.2.210' };
+      vi.spyOn(crawler, 'validateSafeUrl').mockResolvedValue({ valid: true });
+      const crawl = vi.spyOn(crawler, 'crawlSite').mockResolvedValue([{
+        url, statusCode: 200, title: 'Example', h1s: [], h2s: [], images: [], links: [],
+        robotsMeta: '', ogTags: {}, jsonLdScripts: [], wordCount: 50,
+      }]);
+      expect((await post({ url, keywords: ['test'] }, headers)).status).toBe(400);
+      expect(crawl).not.toHaveBeenCalled();
+      const { id } = await (await post({ url }, headers)).json();
+      await vi.waitFor(() => expect(getAudit(id)).toMatchObject({
+        status: 'completed', content_score: null, visibility_score: null,
+        overall_score: expect.any(Number), seo_score: expect.any(Number), schema_score: expect.any(Number),
+      }));
+      expect(memDb.prepare('SELECT cache_key FROM audits WHERE id = ?').get(id).cache_key).toBeNull();
+    });
 
     it('validates the body before crawling', async () => {
       const validate = vi.spyOn(crawler, 'validateSafeUrl');

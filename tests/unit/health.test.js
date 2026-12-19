@@ -20,15 +20,15 @@ describe('/api/health endpoint', () => {
     expect(data.services.gemini_ai.configured).toBe(true);
   });
 
-  it('reports degraded status when GEMINI_API_KEY is missing', async () => {
+  it('reports technical availability when GEMINI_API_KEY is missing', async () => {
     const originalKey = process.env.GEMINI_API_KEY;
     delete process.env.GEMINI_API_KEY;
 
     const response = await GET();
     const data = await response.json();
 
-    expect(response.status).toBe(503);
-    expect(data.status).toBe('degraded');
+    expect(response.status).toBe(200);
+    expect(data.status).toBe('technical');
     expect(data.services.gemini_ai.configured).toBe(false);
 
     process.env.GEMINI_API_KEY = originalKey;

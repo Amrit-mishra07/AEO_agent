@@ -10,7 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://amrit-mishra07.github.io/AEO_agent/"><strong>Try the live demo</strong></a> ·
+  <a href="https://aeo-agent-kpuj.onrender.com/"><strong>Open app</strong></a> ·
+  <a href="https://amrit-mishra07.github.io/AEO_agent/">Try the demo</a> ·
   <a href="https://amrit-mishra07.github.io/AEO_agent/compare/">Compare 20 sites</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="https://amrit-mishra07.github.io/AEO_agent/methodology/">Scoring guide</a> ·
@@ -35,6 +36,12 @@
   <a href="https://amrit-mishra07.github.io/AEO_agent/">Northwind Analytics</a> ·
   <a href="https://amrit-mishra07.github.io/AEO_agent/tools/">Acme Tools</a>
 </p>
+
+## Hosted app
+
+[Open the full app on Render](https://aeo-agent-kpuj.onrender.com/) with the shared sign-in provided by the operator. It may take a moment to wake up. The [public demo](https://aeo-agent-kpuj.onrender.com/demo) needs no password.
+
+For a technical audit, enter a public URL and leave queries empty. When the server has no Gemini key, the app checks SEO and structured data only. For AI checks, enter your own Gemini key under **Options** on an instance you trust. Anyone with access to the instance can read its reports. Export important reports before the free instance restarts.
 
 ## Read a report
 
@@ -61,7 +68,7 @@ In the [Northwind example](https://amrit-mishra07.github.io/AEO_agent/#citations
 
 ## Quickstart
 
-The public demo uses sample data. To audit your own site, run the full app with **Node.js 22**, npm and a [Gemini API key](https://aistudio.google.com/apikey). You can also [use Docker](#docker-hosting).
+The public demo uses sample data. To audit your own site, run the full app with **Node.js 22** and npm. A [Gemini API key](https://aistudio.google.com/apikey) enables AI checks. You can also [use Docker](#docker-hosting).
 
 ```sh
 git clone https://github.com/Amrit-mishra07/AEO_agent.git
@@ -70,7 +77,7 @@ npm ci
 cp .env.example .env.local
 ```
 
-Set `GEMINI_API_KEY` in `.env.local`, then start the app.
+Optionally set `GEMINI_API_KEY` in `.env.local`, then start the app.
 
 ```sh
 npm run dev
@@ -100,7 +107,7 @@ The crawler reads the initial HTML of up to ten pages, following links one level
 | Content readiness | Direct answers, definitions, specific facts, structure, FAQs and quotable passages | 30% | 40% |
 | AI visibility | Source links and brand mentions in Gemini responses | 20% | — |
 
-These weights apply when all checks succeed. Failed queries are excluded. The report labels answers produced without live search separately. **Citation frequency** counts links in search responses. **AI visibility** also gives partial credit for mentions and accounts for the tone of the answer.
+These weights apply when all checks succeed. Technical-only runs without Gemini redistribute the SEO and structured data weights in a 35 to 25 ratio and skip the report cache. Failed queries are excluded. The report labels answers produced without live search separately. **Citation frequency** counts links in search responses. **AI visibility** also gives partial credit for mentions and accounts for the tone of the answer.
 
 Results depend on the questions, model and time of the audit. A score cannot predict future citations or search rankings. Review generated HTML, JSON-LD, rewrites and the optional `llms.txt` before using them.
 
@@ -123,7 +130,7 @@ Page content and queries go to Gemini. A personal Gemini key entered in the form
 
 ### Render
 
-[Deploy the full app on Render](https://render.com/deploy?repo=https://github.com/Amrit-mishra07/AEO_agent) using the [free Docker blueprint](render.yaml). Supply `GEMINI_API_KEY` as a secret during setup. Find the generated `AEO_API_KEY` in the service environment and sign in as `aeo`. Verify `/api/health` and start a test audit. The public `/demo` route serves as the startup health check.
+[Deploy the full app on Render](https://render.com/deploy?repo=https://github.com/Amrit-mishra07/AEO_agent) using the [free Docker blueprint](render.yaml). Supply `GEMINI_API_KEY` as a secret during setup or leave it blank for per-audit keys. Find the generated `AEO_API_KEY` in the service environment and sign in as `aeo`. Verify `/api/health` and start a test audit. The public `/demo` route serves as the startup health check.
 
 [Render Free](https://render.com/docs/free) can spin down and lose SQLite history. Export important reports before leaving the app. Google bills Gemini separately. Check [model and grounding availability](https://ai.google.dev/gemini-api/docs/pricing) before testing citations.
 
@@ -175,7 +182,7 @@ A new audit returns HTTP `201` with an ID. A cache hit returns HTTP `200` with `
 | `POST /api/audit` | Starts an audit. Accepts a public `url` and an optional `keywords` array of up to five questions. |
 | `GET /api/audit?id=<id>` | Poll until `status` is `completed` or `failed`. Open `/audit/<id>` to view the report. |
 | `GET /api/audit` | Lists the 20 most recent audits. |
-| `GET /api/health` | Checks SQLite and server key configuration without calling Gemini. |
+| `GET /api/health` | Returns `healthy` with a configured server key, `technical` without one, or HTTP 503 on database failure. No Gemini request is made. |
 
 The server allows two concurrent audits and five submission requests per IP per ten minutes. If you receive HTTP `429`, wait before retrying.
 

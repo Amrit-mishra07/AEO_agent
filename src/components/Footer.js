@@ -15,7 +15,7 @@ export default function Footer() {
     <footer className="footer">
       <div className="container footer-inner">
         <span>{APP_NAME}{health && <span className="service" data-state={health}>
-          {health === 'healthy' ? 'System ready' : 'Limited availability'}
+          {health === 'healthy' ? 'System ready' : health === 'technical' ? 'Technical audits ready' : 'Limited availability'}
         </span>}</span>
         <nav aria-label="Footer">
           <Link href={DEMO_PATH}>Demo</Link>
