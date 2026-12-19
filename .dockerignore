@@ -17,3 +17,5 @@ yarn-debug.log*
 yarn-error.log*
 README.md
 PROJECT_OVERVIEW.txt
+
+.neon

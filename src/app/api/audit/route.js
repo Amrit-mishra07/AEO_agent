@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
+import { saveReport } from '@/lib/archive';
+import { findReport, recentReports } from '@/lib/report-store';
 import { isAuthorized } from '@/lib/audit-access';
 import { 
   createAudit, 
   updateAudit, 
   updateAuditStage,
-  getAudit, 
-  listAudits, 
   addPages, 
   addSEOIssues, 
   addSchemaGaps, 
@@ -89,11 +89,11 @@ export async function GET(request) {
   const searchParams = request.nextUrl.searchParams;
   const id = searchParams.get('id');
   if (id) {
-    const audit = getAudit(id);
+    const audit = await findReport(id);
     if (!audit) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json(audit);
   }
-  return NextResponse.json(listAudits());
+  return NextResponse.json(await recentReports());
 }
 
 // POST: create and run audit
@@ -177,6 +177,16 @@ export async function POST(request) {
   return NextResponse.json({ id: auditId, status: 'running', stage: 'pending' }, { status: 201 });
 }
 
+async function completeAudit(id, fields) {
+  const report = updateAudit(id, fields);
+  try {
+    await saveReport(report);
+  } catch {
+    // A storage outage should not invalidate a completed local report.
+    console.error('Could not archive completed report', id);
+  }
+}
+
 async function runAudit(auditId, url, keywords, hasGemini) {
   activeAuditsCount++;
   try {
@@ -207,7 +217,7 @@ async function runAudit(auditId, url, keywords, hasGemini) {
     
     if (!hasGemini) {
       const score = calculateTechnicalReadinessScore(seoScore, schemaScore);
-      updateAudit(auditId, {
+      await completeAudit(auditId, {
         status: 'completed', current_stage: 'completed', cache_key: null,
         seo_score: seoScore, schema_score: schemaScore,
         technical_score: score, overall_score: score, completed_at: new Date().toISOString(),
@@ -313,7 +323,7 @@ async function runAudit(auditId, url, keywords, hasGemini) {
     const overallScore = calculateOverallScore(seoScore, schemaScore, contentScore, visibilityScore);
     
     // Update audit with complete results
-    updateAudit(auditId, {
+    await completeAudit(auditId, {
       status: 'completed',
       ...(incomplete && { cache_key: null }),
       current_stage: 'completed',

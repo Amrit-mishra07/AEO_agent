@@ -41,7 +41,9 @@
 
 [Open the full app on Render](https://aeo-agent-kpuj.onrender.com/) with the shared sign-in provided by the operator. It may take a moment to wake up. The [public demo](https://aeo-agent-kpuj.onrender.com/demo) needs no password.
 
-For a technical audit, enter a public URL and leave queries empty. When the server has no Gemini key, the app checks SEO and structured data only. For AI checks, enter your own Gemini key under **Options** on an instance you trust. Anyone with access to the instance can read its reports. Export important reports before the free instance restarts.
+The hosted app uses a server-side Gemini key. Enter a public URL for page analysis and add a question to check whether Gemini cites the site. If Google Search hits its quota, the report labels the answer as ungrounded. A brand mention in that answer provides no evidence of a search citation.
+
+Everyone with the shared sign-in can read completed reports. The hosted app archives them in Neon. Opening a completed report also saves a copy in this browser. On a shared device, clear those copies from **History** before leaving.
 
 ## Read a report
 
@@ -119,6 +121,7 @@ Results depend on the questions, model and time of the audit. A score cannot pre
 | --- | --- |
 | `GEMINI_API_KEY` | Server key for Gemini scoring, search and suggested fixes. A user can supply a key for one audit under **Options**. |
 | `AEO_API_KEY` | Shared password for the audit form, reports, history and audit API. The browser username is `aeo`. |
+| `AEO_ARCHIVE_URL` | Optional server-only Neon connection for [persistent reports](#persistent-reports). |
 | `GEMINI_MODEL` | Optional model override. Defaults to `gemini-3.5-flash-lite`. |
 
 > [!WARNING]
@@ -132,7 +135,17 @@ Page content and queries go to Gemini. A personal Gemini key entered in the form
 
 [Deploy the full app on Render](https://render.com/deploy?repo=https://github.com/Amrit-mishra07/AEO_agent) using the [free Docker blueprint](render.yaml). Supply `GEMINI_API_KEY` as a secret during setup or leave it blank for per-audit keys. Find the generated `AEO_API_KEY` in the service environment and sign in as `aeo`. Verify `/api/health` and start a test audit. The public `/demo` route serves as the startup health check.
 
-[Render Free](https://render.com/docs/free) can spin down and lose SQLite history. Export important reports before leaving the app. Google bills Gemini separately. Check [model and grounding availability](https://ai.google.dev/gemini-api/docs/pricing) before testing citations.
+[Render Free](https://render.com/docs/free) can spin down and lose SQLite history. Google bills Gemini separately. Check [model and grounding availability](https://ai.google.dev/gemini-api/docs/pricing) before testing citations.
+
+#### Persistent reports
+
+1. Create a [Neon Free](https://neon.com/docs/introduction/plans) project and run [db/archive.sql](db/archive.sql) in its SQL editor.
+2. Give the app a dedicated login with schema usage and only `SELECT` and `INSERT` on `public.aeo_reports`.
+3. Set its pooled connection string as `AEO_ARCHIVE_URL` in Render's **Environment** settings and redeploy. Keep the connection string out of Git.
+
+SQLite handles active audits. When an audit completes, the server tries to archive the full report, including page data and questions. History merges the latest 20 server records with copies from this browser. Older archived reports remain accessible by direct link. Clearing browser copies leaves server records intact.
+
+If the archive is unavailable, the app keeps working locally. Writes that fail are logged and have no automatic retry. Keep a PDF of critical results and monitor the free plan's storage allowance.
 
 ### Local Docker
 

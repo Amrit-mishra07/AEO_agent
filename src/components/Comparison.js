@@ -48,7 +48,7 @@ export default function Comparison({ reports, benchmark = false }) {
         <Link href={benchmark ? '/methodology' : '/history'}>{benchmark ? 'Scoring guide' : 'History'} <ArrowUpRight size={16}/></Link>
       </div>
       <p>{benchmark ? `Technical checks on ${reports.length} public homepages · ${reports[0].checked.slice(0,10)} UTC. One page per site, without Gemini.` :
-        'Choose two completed reports from your latest 20 runs. Compare the same URL and questions to track changes.'}</p>
+        'Choose two completed reports from recent runs or browser copies. Compare the same URL and questions to track changes.'}</p>
       {!a || !b ? <div className="panel empty"><p>Two completed audits are needed. Use Options → Run fresh to retest a site.</p>
         <Link className="btn btn-primary" href="/">New audit</Link></div> : <>
         <div className="picks">

@@ -1,23 +1,22 @@
 import { readReport } from '@/lib/report-data';
-import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import RunningState from '@/components/running/RunningState';
 import FailedState from '@/components/running/FailedState';
-import Report from '@/components/report/Report';
+import SavedReport from '@/components/report/SavedReport';
 import { extractDomain, toAuditViewModel } from '@/view/audit-view-model';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }) {
   const audit = await readReport((await params).id);
-  return {title:audit ? 'Audit · ' + extractDomain(audit.url) : 'Audit not found', robots:{index:false,follow:false}};
+  return {title:audit ? 'Audit · ' + extractDomain(audit.url) : 'Saved audit', robots:{index:false,follow:false}};
 }
 
 export default async function AuditReportPage({ params }) {
   const { id } = await params;
   const audit = await readReport(id);
-  if (!audit) notFound();
+  if (!audit) return <div className="container document report"><SavedReport key={id} id={id}/></div>;
   if (['running','pending'].includes(audit.status)) {
     return <RunningState auditId={id} url={audit.url} initialStage={audit.current_stage} hasQueries={!!audit.keywords}/>;
   }
@@ -25,7 +24,7 @@ export default async function AuditReportPage({ params }) {
   return (
     <div className="container document report">
       <Link href="/history" className="report-context no-print"><ArrowLeft size={16}/>Audit history</Link>
-      <Report audit={toAuditViewModel(audit)}/>
+      <SavedReport key={id} id={id} audit={toAuditViewModel(audit)}/>
     </div>
   );
 }

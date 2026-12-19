@@ -1,6 +1,6 @@
 import { readHistory } from '@/lib/report-data';
 import { normalizeKeywords } from '@/view/audit-view-model';
-import Comparison from '@/components/Comparison';
+import CompareHistory from './CompareHistory';
 
 export const metadata = { title: 'Compare audits', robots: { index: false } };
 
@@ -11,5 +11,5 @@ export default async function ComparePage() {
       id, url, checked: completed_at || created_at, questions: normalizeKeywords(keywords),
       overall_score, seo_score, schema_score, content_score, visibility_score,
     }));
-  return <Comparison reports={reports}/>;
+  return <CompareHistory reports={reports}/>;
 }

@@ -20,6 +20,8 @@ export default function Report({ audit, sampleName }) {
       <ReportHeader audit={audit} sampleName={sampleName}/>
       {audit.scores.content == null && audit.scores.visibility == null &&
         <p className="notice"><Info size={17}/>This score uses SEO and structured data only. AI checks were unavailable.</p>}
+      {audit.citations.some(item => item.isUngrounded) &&
+        <p className="notice"><Info size={17}/>Live search was unavailable for some queries. Model-only mentions count toward visibility but are excluded from citation frequency.</p>}
       {audit.spaPages.length > 0 && <p className="notice"><Info size={17}/>Some pages load content with JavaScript. The crawler could only read the initial HTML.</p>}
       <ReportNav hasRewrites={hasRewrites}/>
       <ExecutiveSummary audit={audit}/>

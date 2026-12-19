@@ -79,8 +79,27 @@ try {
   await page.getByRole('button', {name:'Swap reports'}).click();
   await page.getByText('-20', {exact:true}).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const id of ['old', 'new']) {
+    await page.goto(base + '/audit/' + id);
+    await page.getByText(/Saved in this browser/).waitFor();
+  }
+  // Simulate a free host losing its disposable SQLite files.
+  db.exec("DELETE FROM audits WHERE id IN ('old', 'new')");
+  await page.goto(base + '/history');
+  await page.getByText('Saved here').first().waitFor();
+  await page.locator('a[href="/audit/new"]').click();
+  await page.getByText(/Saved copy/).waitFor();
+  await page.locator('#summary').waitFor();
+  await page.goto(base + '/compare');
+  await page.getByText('+20', {exact:true}).waitFor();
+  await page.goto(base + '/history');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', {name:'Clear browser copies (2)'}).click();
+  await page.getByText('Saved here').first().waitFor({state:'detached'});
+  await page.goto(base + '/audit/new');
+  await page.getByText(/This report is unavailable/).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Passed private access, submission, polling, retry, demo, and mobile history.');
+  console.log('Passed private access, submission, polling, retry, demo, mobile history, browser recovery, comparison and clearing saved reports.');
 } finally {
   db?.close();
   await browser?.close();

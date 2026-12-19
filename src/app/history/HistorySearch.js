@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Plus, Search } from 'lucide-react';
+import { useReportHistory } from '@/components/report/SavedReport';
 import RecentAudits from '@/components/home/RecentAudits';
 
-export default function HistorySearch({ audits }) {
+export default function HistorySearch({ audits: serverRows }) {
+  const { rows: audits, count, clear, error } = useReportHistory(serverRows);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const filtered = audits.filter(row =>
@@ -29,7 +31,9 @@ export default function HistorySearch({ audits }) {
       </div>
       {filtered.length ? <RecentAudits audits={filtered} history/> :
         <p className="empty panel">{audits.length ? 'No audits match your search.' : 'Your first report will appear here.'}</p>}
-      <p role="status" className="pagination">{filtered.length} of {audits.length} recent audits · Latest 20 runs</p>
+      <p role="status" className="pagination">{filtered.length} of {audits.length} audits · Latest 20 server runs and browser copies</p>
+      {error && <p role="alert">Browser storage is unavailable.</p>}
+      {count > 0 && <button className="btn btn-secondary btn-sm" onClick={clear}>Clear browser copies ({count})</button>}
     </div>
   );
 }

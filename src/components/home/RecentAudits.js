@@ -37,7 +37,7 @@ export default function RecentAudits({ audits, limit = audits.length, history = 
               <Sparkline points={getAuditTrendPoints(domain, audits)}/>
               {delta != null && <small>{delta > 0 ? '+' : ''}{delta}</small>}
             </span>}
-            <span className="run-status" data-status={audit.status}>{audit.status}</span>
+            <span className="run-status" data-status={audit.status}>{audit.local ? 'Saved here' : audit.status}</span>
             <span className="run-date"><LocalTime date={date?.includes(' ') ? date.replace(' ', 'T')+'Z' : date} format={history ? 'datetime' : 'date'}/></span>
             <ChevronRight size={17} aria-hidden="true"/>
           </Link>
