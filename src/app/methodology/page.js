@@ -16,7 +16,7 @@ export default function MethodologyPage() {
         <p>We ask Gemini to answer up to five questions with Google Search. When Search is unavailable or gives no attributed sources, Gemini can propose links from the question alone. We check a matching link with URL Context.</p>
         <dl className="guide-list panel">
           <div><dt>Google Search citation</dt><dd>Google attributes part of the answer to a search result on your domain. A neutral citation earns 100 points.</dd></div>
-          <div><dt>Verified link</dt><dd>Gemini suggests a link to your site, retrieves the page with URL Context and attributes a passage to that URL. A neutral verified link earns 50 points.</dd></div>
+          <div><dt>Verified link</dt><dd>Gemini suggests a link to your site, retrieves the page with URL Context and returns a passage attributed to that URL or matched verbatim on the crawled page. A neutral verified link earns 50 points.</dd></div>
           <div><dt>A brand mention</dt><dd>Gemini names your brand without linking to it. That earns 50 points, or 15 when live search falls back to an answer from the model alone.</dd></div>
           <div><dt>No mention</dt><dd>The response neither links to your site nor names your brand. This earns zero points.</dd></div>
         </dl>

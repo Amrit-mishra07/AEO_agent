@@ -271,7 +271,7 @@ async function runAudit(auditId, url, keywords, hasGemini) {
     try {
       if (hasKeywords) {
         citationResults = await withTimeout(
-          probeCitations(url, keywords),
+          probeCitations(url, keywords, { pages }),
           45000,
           { results: [], summary: { citationRate: null, visibilityRate: null, timedOut: true } },
           'Citation probing'

@@ -142,12 +142,13 @@ export function analyzeCitation(groundedResult, siteUrl, keyword) {
 }
 
 // The model chooses links before it sees the audit target. Only check a link it supplied.
-async function checkModelLink(text, siteUrl, keyword) {
+async function checkModelLink(text, siteUrl, keyword, pages = []) {
   for (const link of text.match(/https:\/\/[^\s<>"`\]]+/gi) || []) {
     const url = URL.parse(link.replace(/[).,;:]+$/, ''));
     if (!url || url.username || url.password || url.port || getApexDomain(url.hostname) !== getApexDomain(siteUrl)) continue;
     url.hash = '';
-    return verifyUrlCitation(keyword, url.href).catch(() => null);
+    const page = pages.find(page => URL.parse(page.url)?.href === url.href);
+    return verifyUrlCitation(keyword, url.href, page?.citationText ?? page?.textContent).catch(() => null);
   }
   return null;
 }
@@ -191,7 +192,7 @@ export async function probeCitations(siteUrl, keywords, options = {}) {
       let verified = null;
       if (!groundedResult?.sources.length) {
         const text = await generateContent(prompt + '\nInclude the direct HTTPS URL of each cited source. Use only links you know.');
-        verified = await checkModelLink(text, siteUrl, keyword);
+        verified = await checkModelLink(text, siteUrl, keyword, options.pages);
         groundedResult = { text, sources: verified ? [verified] : [] };
         engineName = verified ? 'Gemini (URL Context)' : 'Gemini (Ungrounded Fallback)';
       }

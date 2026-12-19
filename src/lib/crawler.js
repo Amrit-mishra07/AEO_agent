@@ -327,6 +327,10 @@ export async function crawlPage(url) {
     // Detect SPA / CSR
     const spaAnalysis = detectSpaFramework($, wordCount);
 
+    // A site's introductory copy can be inside a header excluded from scoring.
+    $('script, style, noscript, iframe, svg, template, [hidden]').remove();
+    const citationText = $('body').text().replace(/\s+/g, ' ').trim();
+
     return {
       url,
       statusCode: response.status,
@@ -342,6 +346,7 @@ export async function crawlPage(url) {
       ogTags,
       jsonLdScripts,
       textContent,
+      citationText,
       wordCount,
       isSpa: spaAnalysis.isSpa,
       spaWarning: spaAnalysis.warning || null

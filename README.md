@@ -41,7 +41,7 @@
 
 [Open the full app on Render](https://aeo-agent-kpuj.onrender.com/) with the shared sign-in provided by the operator. It may take a moment to wake up. The [public demo](https://aeo-agent-kpuj.onrender.com/demo) needs no password.
 
-The hosted app uses a server-side Gemini key. Enter a public URL for page analysis and add a question to check whether Gemini cites the site. If Google Search hits its quota, the audit stops retrying Search for the remaining questions. Gemini can still suggest links from the question alone. When a link matches the audited domain, the app asks [URL Context](https://ai.google.dev/gemini-api/docs/url-context) to retrieve it. A verified link requires both successful retrieval and a passage attributed to that exact URL. Answers without that evidence are labeled as ungrounded.
+The hosted app uses a server-side Gemini key. Enter a public URL for page analysis and add a question to check whether Gemini cites the site. If Google Search hits its quota, the audit stops retrying Search for the remaining questions. Gemini can still suggest links from the question alone. When a link matches the audited domain, the app asks [URL Context](https://ai.google.dev/gemini-api/docs/url-context) to retrieve it. A verified link requires both successful retrieval and either a Google passage attribution to that exact URL or a verbatim match on the same crawled page (at least 40 characters and seven words). Answers without that evidence are labeled as ungrounded.
 
 To limit Gemini usage, the audit requests up to two drafts each for schema, metadata and content rewrites. It generates `llms.txt` once. All crawled pages remain eligible for scoring.
 

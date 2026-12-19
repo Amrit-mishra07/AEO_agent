@@ -50,3 +50,14 @@ it('counts a genuine supported search result and ignores unused chunks', async (
   expect(results[0]).toMatchObject({ citationType: 'grounded_citation', sourceUrl: url, competitors: [] });
   expect(summary.citationRate).toBe(100);
 });
+
+it('accepts an exact quote after retrieval only on the linked page', async () => {
+  const text = 'Python is a programming language that lets you work quickly and integrate systems more effectively.';
+  for (const [pageUrl, expected] of [[url, 'url_citation'], [url + 'other', 'brand_mention']]) {
+    request.mockRejectedValueOnce(quota).mockResolvedValueOnce(answer)
+      .mockResolvedValueOnce({ text: '“' + text + '”', candidates: [{ urlContextMetadata: evidence.urlContextMetadata }] });
+    const { results } = await probeCitations(url, ['Which language?'], { pages: [{ url: pageUrl, citationText: text, textContent: "" }] });
+    expect(results[0].citationType).toBe(expected);
+    if (pageUrl === url) expect(results[0].citationContext).toBe(text);
+  }
+});
