@@ -1,5 +1,6 @@
 import { generateContent, generateJSON } from './gemini.js';
-import { generateLlmsTxt } from './llmstxt-generator.js';
+// Keep draft requests within the fix stage's time budget on larger crawls.
+const DRAFTS_PER_TYPE = 2;
 
 /**
  * Takes the combined output of all analyzers and generates fixes.
@@ -8,11 +9,11 @@ import { generateLlmsTxt } from './llmstxt-generator.js';
  */
 export async function generateFixes(auditResults) {
   const fixes = [];
-  const { siteUrl, pages = [], schemaGaps = [], seoIssues = [], lowExtractabilityPages = [] } = auditResults;
+  const { pages = [], schemaGaps = [], seoIssues = [], lowExtractabilityPages = [] } = auditResults;
 
   // 1. Schema JSON-LD fixes
   if (schemaGaps && schemaGaps.length > 0) {
-    for (const gap of schemaGaps) {
+    for (const gap of schemaGaps.slice(0, DRAFTS_PER_TYPE)) {
       const pageUrl = gap.pageUrl || gap.url;
       const pageData = pages.find(p => p.url === pageUrl) || {};
       const schemaFix = await generateSchemaFix({ ...gap, pageUrl, schemaType: gap.schemaType || gap.type }, pageData);
@@ -32,23 +33,13 @@ export async function generateFixes(auditResults) {
 
   // 3. Content restructuring suggestions
   if (lowExtractabilityPages && lowExtractabilityPages.length > 0) {
-    for (const page of lowExtractabilityPages) {
+    for (const page of lowExtractabilityPages.slice(0, DRAFTS_PER_TYPE)) {
       const pageUrl = page.url || page.pageUrl;
       const pageData = page.pageData || pages.find(p => p.url === pageUrl) || page;
       const rewrite = await generateContentRewrite(pageData, page.feedback || {});
       if (rewrite) {
         fixes.push({ type: 'content_rewrite', pageUrl, fix: rewrite });
       }
-    }
-  }
-
-  // 4. Generate llms.txt
-  if (pages && pages.length > 0) {
-    try {
-      const llmsTxt = await generateLlmsTxt(siteUrl, pages);
-      fixes.push({ type: 'llms_txt', fix: llmsTxt });
-    } catch (e) {
-      console.error('Failed to generate llms.txt in fix-generator:', e);
     }
   }
 
@@ -121,8 +112,7 @@ export async function generateMetaFixes(seoIssues, pages) {
     }
   }
 
-  for (const [pageUrl, problems] of pageIssueMap.entries()) {
-    if (problems.length === 0) continue;
+  for (const [pageUrl, problems] of [...pageIssueMap].filter(([, problems]) => problems.length).slice(0, DRAFTS_PER_TYPE)) {
     const pageData = pages.find(p => p.url === pageUrl) || {};
     
     const prompt = `You are an expert SEO specialist. Fix the following meta tag issues for this page:

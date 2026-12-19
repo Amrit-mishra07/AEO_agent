@@ -13,7 +13,9 @@ const answer = { text: 'Python is a language. [Source](https://www.python.org/)'
 const support = { segment: { text: 'Python is a programming language.' }, groundingChunkIndices: [0] };
 const evidence = {
   urlContextMetadata: { urlMetadata: [{ retrievedUrl: url, urlRetrievalStatus: 'URL_RETRIEVAL_STATUS_SUCCESS' }] },
-  groundingMetadata: { groundingChunks: [{ web: { uri: url } }], groundingSupports: [support] },
+  groundingMetadata: { groundingChunks: [{ web: { uri: url } }], groundingSupports: [
+    support, { ...support, segment: { text: '(Source: [Python.org Homepage](https://www.python.org/))' } },
+  ] },
 };
 const quota = Object.assign(new Error('quota'), { status: 429 });
 

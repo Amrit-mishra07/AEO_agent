@@ -43,6 +43,8 @@
 
 The hosted app uses a server-side Gemini key. Enter a public URL for page analysis and add a question to check whether Gemini cites the site. If Google Search hits its quota, the audit stops retrying Search for the remaining questions. Gemini can still suggest links from the question alone. When a link matches the audited domain, the app asks [URL Context](https://ai.google.dev/gemini-api/docs/url-context) to retrieve it. A verified link requires both successful retrieval and a passage attributed to that exact URL. Answers without that evidence are labeled as ungrounded.
 
+To limit Gemini usage, the audit requests up to two drafts each for schema, metadata and content rewrites. It generates `llms.txt` once. All crawled pages remain eligible for scoring.
+
 **Reading the results** — Google Search frequency includes only search answers with attributed sources. A verified URL Context link earns 50 base visibility points, compared with 100 for a supported Search citation. It never increases Search frequency. Naming a brand in your question tests whether the model can cite it. Use unbranded questions to measure discovery.
 
 Everyone with the shared sign-in can read completed reports. The hosted app archives them in Neon. Opening a completed report also saves a copy in this browser. On a shared device, clear those copies from **History** before leaving.
